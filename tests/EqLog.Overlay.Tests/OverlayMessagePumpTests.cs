@@ -223,6 +223,151 @@ public sealed class OverlayMessagePumpTests
         });
     }
 
+    [Fact]
+    public void AlertsOverlay_StartStopSurvivesExpiryAndRepeatsThenStopsWithoutCooldown()
+    {
+        RunOnDispatcher(() =>
+        {
+            var definition = Assert.Single(OverlayPresenters.All, item => item.Key == "alerts");
+            var now = new DateTime(2026, 11, 1);
+            int sounds = 0;
+            var vm = new AlertsOverlayViewModel(definition, NullOverlayActions.Instance, EmptyOverlayViewSource.Instance,
+                () => sounds++, error => Assert.Fail(error), () => now);
+            var trigger = AlertTriggerPresets.Stun();
+            trigger.Seconds = double.PositiveInfinity;
+            trigger.CooldownSeconds = 60;
+            var matcher = new TriggerMatcher([trigger], "Que");
+            Assert.Equal(8, AlertsOverlayViewModel.DisplaySeconds(matcher.Match(["You are stunned!"])));
+
+            vm.Receive(new TriggerAlertsMessage(matcher.Match(["You are no longer stunned."])));
+            Assert.Empty(vm.ActiveAlerts);
+            Assert.Equal(0, sounds);
+
+            vm.Receive(new TriggerAlertsMessage(matcher.Match(["You are stunned!", "You are stunned!"])));
+            now = now.AddMinutes(2);
+            vm.Receive(new TriggerAlertsMessage(matcher.Match(["You are stunned!"])));
+            Assert.Equal("STUNNED!", Assert.Single(vm.ActiveAlerts).Text);
+            Assert.Equal(1, sounds);
+
+            vm.Receive(new TriggerAlertsMessage(matcher.Match(["You are no longer stunned.", "You are stunned!"])));
+            Assert.Single(vm.ActiveAlerts);
+            Assert.Equal(2, sounds);
+            vm.Receive(new TriggerAlertsMessage(matcher.Match(["You are no longer stunned."])));
+            Assert.Empty(vm.ActiveAlerts);
+            Assert.Equal(2, sounds);
+            return Task.CompletedTask;
+        });
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void AlertsOverlay_EndCancelsDelayedStartOrStopsReleasedAlert(bool releaseFirst, bool overdue)
+    {
+        RunOnDispatcher(() =>
+        {
+            var definition = Assert.Single(OverlayPresenters.All, item => item.Key == "alerts");
+            var now = new DateTime(2026, 11, 1);
+            int sounds = 0;
+            var vm = new AlertsOverlayViewModel(definition, NullOverlayActions.Instance, EmptyOverlayViewSource.Instance,
+                () => sounds++, error => Assert.Fail(error), () => now);
+            var trigger = AlertTriggerPresets.Stun();
+            trigger.DelaySeconds = 5;
+            trigger.Seconds = 1;
+            trigger.RestartDelay = true;
+            var matcher = new TriggerMatcher([trigger], "Que");
+
+            vm.Receive(new TriggerAlertsMessage(matcher.Match(["You are stunned!"])));
+            now = now.AddSeconds(2);
+            vm.Receive(new TriggerAlertsMessage(matcher.Match(["You are stunned!"])));
+            Assert.Equal("3s", Assert.Single(vm.WaitingAlerts).Countdown);
+
+            if (overdue)
+            {
+                now = now.AddSeconds(20);
+            }
+
+            if (releaseFirst)
+            {
+                vm.Receive(new TriggerAlertsMessage([]));
+                Assert.Single(vm.ActiveAlerts);
+                Assert.Equal(1, sounds);
+            }
+
+            vm.Receive(new TriggerAlertsMessage(matcher.Match(["You are no longer stunned."])));
+            now = now.AddSeconds(30);
+            vm.Receive(new TriggerAlertsMessage([]));
+            Assert.Empty(vm.ActiveAlerts);
+            Assert.Empty(vm.WaitingAlerts);
+            Assert.Equal(releaseFirst ? 1 : 0, sounds);
+            return Task.CompletedTask;
+        });
+    }
+
+    [Fact]
+    public void AlertsOverlay_EndStopsOnlyItsRuleAndNewTimedAlertsDoNotEvictIt()
+    {
+        RunOnDispatcher(() =>
+        {
+            var definition = Assert.Single(OverlayPresenters.All, item => item.Key == "alerts");
+            var now = new DateTime(2026, 11, 1);
+            var vm = new AlertsOverlayViewModel(definition, NullOverlayActions.Instance, EmptyOverlayViewSource.Instance,
+                () =>
+                {
+                }, error => Assert.Fail(error), () => now);
+            var matcher = new TriggerMatcher(
+            [
+                AlertTriggerPresets.Stun(),
+                new AlertTrigger { Name = "Root", Simple = "rooted", EndSimple = "free", Text = "ROOTED" },
+            ], "Que");
+
+            vm.Receive(new TriggerAlertsMessage(matcher.Match(["You are stunned!", "rooted"])));
+            vm.Receive(new TriggerAlertsMessage(Enumerable.Range(1, AlertsOverlayViewModel.MaxAlerts)
+                .Select(index => Alert("Timed " + index, sound: false)).ToArray()));
+            Assert.Contains(vm.ActiveAlerts, alert => alert.Text == "STUNNED!");
+            Assert.Contains(vm.ActiveAlerts, alert => alert.Text == "ROOTED");
+
+            vm.Receive(new TriggerAlertsMessage(matcher.Match(["You are no longer stunned."])));
+            Assert.DoesNotContain(vm.ActiveAlerts, alert => alert.Text == "STUNNED!");
+            Assert.Contains(vm.ActiveAlerts, alert => alert.Text == "ROOTED");
+            Assert.Contains(vm.ActiveAlerts, alert => alert.Text.StartsWith("Timed ", StringComparison.Ordinal));
+            return Task.CompletedTask;
+        });
+    }
+
+    [Fact]
+    public void AlertsOverlay_RemovedOrDisabledRulesAndLogChangesClearStartStopStateOnly()
+    {
+        RunOnDispatcher(() =>
+        {
+            var definition = Assert.Single(OverlayPresenters.All, item => item.Key == "alerts");
+            var now = new DateTime(2026, 11, 1);
+            var vm = new AlertsOverlayViewModel(definition, NullOverlayActions.Instance, EmptyOverlayViewSource.Instance,
+                () =>
+                {
+                }, error => Assert.Fail(error), () => now);
+            var stun = AlertTriggerPresets.Stun();
+            var root = new AlertTrigger { Name = "Root", Simple = "rooted", EndSimple = "free", DelaySeconds = 10 };
+            var matcher = new TriggerMatcher([stun, root], "Que");
+            vm.Receive(new TriggerAlertsMessage(matcher.Match(["You are stunned!", "rooted"])));
+            vm.Receive(new TriggerAlertsMessage([Alert("Timed", sound: false)]));
+            vm.RetainStartStopAlerts([stun, root]);
+            Assert.Equal(2, vm.ActiveAlerts.Count);
+            Assert.Single(vm.WaitingAlerts);
+
+            stun.Enabled = false;
+            vm.RetainStartStopAlerts([stun, root]);
+            Assert.Equal("Timed", Assert.Single(vm.ActiveAlerts).Text);
+            Assert.Single(vm.WaitingAlerts);
+
+            vm.RetainStartStopAlerts([]);
+            Assert.Empty(vm.WaitingAlerts);
+            Assert.Equal("Timed", Assert.Single(vm.ActiveAlerts).Text);
+            return Task.CompletedTask;
+        });
+    }
+
     private static TriggerAlert Alert(string text, bool sound, double seconds = 8)
     {
         var trigger = new AlertTrigger { Name = text, Simple = text, Text = text, Sound = sound, Seconds = seconds };

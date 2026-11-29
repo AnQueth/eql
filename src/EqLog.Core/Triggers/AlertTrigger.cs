@@ -24,6 +24,12 @@ public sealed class AlertTrigger
     /// </summary>
     public string Simple { get; set; } = "";
 
+    /// <summary>Optional plain text that stops this alert, using the same rules as <see cref="Simple"/>.</summary>
+    public string EndSimple { get; set; } = "";
+
+    /// <summary>Optional regex that stops this alert, using the same rules as <see cref="Pattern"/>.</summary>
+    public string EndPattern { get; set; } = "";
+
     /// <summary>Alert text. <c>$1</c> / <c>${name}</c> insert captured groups and <c>{C}</c> your name. Empty shows the matched line.</summary>
     public string Text { get; set; } = "";
 
@@ -79,37 +85,6 @@ public sealed class AlertTrigger
         return copy;
     }
 
-    public static List<AlertTrigger> Defaults()
-    {
-        return [
-        new()
-        {
-            Name = "Feign Death failed",
-            Pattern = @"^{C} has fallen to the ground\.$",
-            Text = "FEIGN DEATH FAILED!",
-            Seconds = 10,
-            Sound = true,
-            Effect = AlertEffect.Bounce,
-        },
-        new()
-        {
-            Name = "Feign Death broken",
-            Pattern = @"^You are no longer feigning death, because (.+)\.$",
-            Text = "Feign broken: $1",
-            Color = "Orange",
-        },
-        new()
-        {
-            Name = "DDD",
-            Pattern = @"^You hit .+ for \d+ points of magic damage by Denon's Desperate Dirge.*\.(?: \(Critical\))?$",
-            Text = "DDD!",
-            Seconds = 5,
-            DelaySeconds = 15,
-            Color = "#915CFC",
-            Effect = AlertEffect.Wobble,
-        },
-    ];
-    }
 }
 
 /// <summary>Animation applied to an alert's text in the Alerts overlay.</summary>
@@ -127,7 +102,8 @@ public enum AlertEffect
 }
 
 /// <summary>Matched input and captures; presentation applies the user-authored text template.</summary>
-public sealed record TriggerAlert(AlertTrigger Trigger, Match Captures, string CharacterName, DateTime LogTime, string Message);
+public sealed record TriggerAlert(AlertTrigger Trigger, Match Captures, string CharacterName, DateTime LogTime, string Message,
+    bool IsEnd = false);
 public sealed record TriggerCompileError(string Name, string Pattern, string Diagnostic);
 
 /// <summary>Compiled set of enabled triggers for one character.</summary>
@@ -135,7 +111,7 @@ public sealed class TriggerMatcher
 {
     private static readonly TimeSpan MatchTimeout = TimeSpan.FromMilliseconds(50);
 
-    private readonly List<(AlertTrigger Trigger, Regex? Regex, Regex? Simple)> _compiled = [];
+    private readonly List<(AlertTrigger Trigger, Regex? Regex, Regex? Simple, Regex? EndRegex, Regex? EndSimple)> _compiled = [];
     private readonly string _characterName;
 
     public TriggerMatcher(IEnumerable<AlertTrigger> triggers, string? characterName)
@@ -159,9 +135,23 @@ public sealed class TriggerMatcher
             }
 
             Regex? simple = hasSimple ? CompileSimple(t.Simple, characterName) : null;
+            Regex? endRegex = null;
+            if (!string.IsNullOrWhiteSpace(t.EndPattern) &&
+                !TryCompile(t.EndPattern, characterName, out endRegex, out string? endError))
+            {
+                Errors.Add(new(t.Name, t.EndPattern, $"End regex: {endError}"));
+            }
+
+            Regex? endSimple = !string.IsNullOrWhiteSpace(t.EndSimple) ? CompileSimple(t.EndSimple, characterName) : null;
+            bool hasEnd = !string.IsNullOrWhiteSpace(t.EndSimple) || !string.IsNullOrWhiteSpace(t.EndPattern);
+            if (hasEnd && endRegex is null && endSimple is null)
+            {
+                continue;
+            }
+
             if (regex is not null || simple is not null)
             {
-                _compiled.Add((t, regex, simple));
+                _compiled.Add((t, regex, simple, endRegex, endSimple));
             }
         }
     }
@@ -230,8 +220,15 @@ public sealed class TriggerMatcher
         foreach (string raw in rawLines)
         {
             var (time, message) = LogLine.TryParse(raw, out var line) ? (line.Timestamp, line.Message) : (DateTime.Now, raw.Trim());
-            foreach (var (trigger, regex, simple) in _compiled)
+            foreach (var (trigger, regex, simple, endRegex, endSimple) in _compiled)
             {
+                var end = TryMatch(endRegex, message) ?? TryMatch(endSimple, message);
+                if (end is not null)
+                {
+                    alerts.Add(new TriggerAlert(trigger.Clone(), end, _characterName, time, message, IsEnd: true));
+                    continue;
+                }
+
                 // Either match fires the trigger; the regex is tried first so its captured groups are available.
                 var m = TryMatch(regex, message) ?? TryMatch(simple, message);
                 if (m is not null)

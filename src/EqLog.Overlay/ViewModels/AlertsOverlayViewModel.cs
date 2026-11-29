@@ -7,7 +7,7 @@ namespace EqLog.Overlay.ViewModels;
 /// <summary>The alerts overlay: keeps recent trigger alerts until they expire and renders them.</summary>
 public sealed class AlertsOverlayViewModel : PresenterOverlayViewModel, IMessageReceiver<TriggerAlertsMessage>
 {
-    /// <summary>The most alerts shown at once; older ones are dropped.</summary>
+    /// <summary>The usual alert limit; older timed alerts are dropped, but start/stop alerts are retained.</summary>
     public const int MaxAlerts = 6;
 
     private const double DefaultSeconds = 8;
@@ -50,11 +50,12 @@ public sealed class AlertsOverlayViewModel : PresenterOverlayViewModel, IMessage
         }
     }
 
-    /// <summary>The longest time, in seconds, until all of <paramref name="alerts"/> have finished showing.</summary>
+    /// <summary>The longest finite preview time; start/stop alerts use the default preview duration instead of Secs.</summary>
     public static double DisplaySeconds(IEnumerable<EqLog.Core.Triggers.TriggerAlert> alerts)
     {
         ArgumentNullException.ThrowIfNull(alerts);
-        return alerts.Select(alert => Delay(alert.Trigger.DelaySeconds) + Seconds(alert.Trigger.Seconds))
+        return alerts.Select(alert => Delay(alert.Trigger.DelaySeconds) +
+                (HasEnd(alert.Trigger) ? DefaultSeconds : Seconds(alert.Trigger.Seconds)))
             .DefaultIfEmpty(DefaultSeconds).Max();
     }
 
@@ -67,14 +68,47 @@ public sealed class AlertsOverlayViewModel : PresenterOverlayViewModel, IMessage
         }
     }
 
+    /// <summary>Clears start/stop alerts whose rules were removed or disabled; an empty set clears them on a log change.</summary>
+    public void RetainStartStopAlerts(IEnumerable<AlertTrigger> triggers)
+    {
+        ArgumentNullException.ThrowIfNull(triggers);
+        var keys = triggers.Where(trigger => trigger.Enabled && HasEnd(trigger)).Select(TimerKey).ToHashSet(StringComparer.Ordinal);
+        foreach (string key in _active.Where(alert => alert.UntilEndKey is not null).Select(alert => alert.UntilEndKey!)
+            .Concat(_pending.Where(pending => pending.UntilEnd).Select(pending => pending.Key)).Distinct().ToArray())
+        {
+            if (!keys.Contains(key))
+            {
+                _active.RemoveAll(alert => alert.UntilEndKey == key);
+                _pending.RemoveAll(pending => pending.UntilEnd && pending.Key == key);
+                _lastMatched.Remove(key);
+            }
+        }
+    }
+
     /// <inheritdoc />
     public void Receive(TriggerAlertsMessage message)
     {
         ArgumentNullException.ThrowIfNull(message);
         var now = _clock();
-        bool sound = Release(now);
+        // Apply end events before releasing overdue start/stop alerts, so cancelled waits cannot play a sound.
+        bool sound = Release(now, includeUntilEnd: false);
         foreach (var alert in message.Alerts)
         {
+            string key = TimerKey(alert.Trigger);
+            if (alert.IsEnd)
+            {
+                _active.RemoveAll(active => active.UntilEndKey == key);
+                _pending.RemoveAll(pending => pending.Key == key);
+                _lastMatched.Remove(key);
+                continue;
+            }
+
+            if (HasEnd(alert.Trigger) &&
+                (_active.Any(active => active.UntilEndKey == key) || _pending.Any(pending => pending.Key == key)))
+            {
+                continue;
+            }
+
             var text = TriggerPresentation.Format(alert);
             if (text.Error is not null)
             {
@@ -94,10 +128,13 @@ public sealed class AlertsOverlayViewModel : PresenterOverlayViewModel, IMessage
                 continue;
             }
 
-            _active.Add(new ActiveAlert(text.Text, Brush(alert.Trigger.Color), now.AddSeconds(Seconds(alert.Trigger.Seconds)),
-                alert.Trigger.Effect));
+            bool untilEnd = HasEnd(alert.Trigger);
+            var expires = untilEnd ? DateTime.MaxValue : now.AddSeconds(Seconds(alert.Trigger.Seconds));
+            _active.Add(new ActiveAlert(text.Text, Brush(alert.Trigger.Color), expires,
+                alert.Trigger.Effect, UntilEndKey: untilEnd ? key : null));
             sound |= alert.Trigger.Sound;
         }
+        sound |= Release(now);
         Prune(now);
         if (sound)
         {
@@ -129,7 +166,12 @@ public sealed class AlertsOverlayViewModel : PresenterOverlayViewModel, IMessage
 
     private static string TimerKey(AlertTrigger trigger)
     {
-        return string.Join('\u001f', trigger.Name, trigger.Simple, trigger.Pattern);
+        return string.Join('\u001f', trigger.Name, trigger.Simple, trigger.Pattern, trigger.EndSimple, trigger.EndPattern);
+    }
+
+    private static bool HasEnd(AlertTrigger trigger)
+    {
+        return !string.IsNullOrWhiteSpace(trigger.EndSimple) || !string.IsNullOrWhiteSpace(trigger.EndPattern);
     }
 
     /// <summary>Whether <paramref name="trigger"/> fired too recently; otherwise records this match as its latest.</summary>
@@ -157,7 +199,7 @@ public sealed class AlertsOverlayViewModel : PresenterOverlayViewModel, IMessage
 
         string label = string.IsNullOrWhiteSpace(trigger.Name) ? text : trigger.Name.Trim();
         var pending = new PendingAlert(key, label, text, Brush(trigger.Color), now, now.AddSeconds(delay),
-            Seconds(trigger.Seconds), trigger.Effect, trigger.Sound);
+            HasEnd(trigger) ? 0 : Seconds(trigger.Seconds), trigger.Effect, trigger.Sound, HasEnd(trigger));
         if (index >= 0)
         {
             _pending[index] = pending;
@@ -169,19 +211,20 @@ public sealed class AlertsOverlayViewModel : PresenterOverlayViewModel, IMessage
     }
 
     /// <summary>Moves delayed alerts whose wait is over onto the screen; returns whether one wants a sound.</summary>
-    private bool Release(DateTime now)
+    private bool Release(DateTime now, bool includeUntilEnd = true)
     {
         bool sound = false;
-        foreach (var pending in _pending.Where(p => p.Due <= now).OrderBy(p => p.Due).ToArray())
+        foreach (var pending in _pending.Where(p => p.Due <= now && (includeUntilEnd || !p.UntilEnd)).OrderBy(p => p.Due).ToArray())
         {
             _pending.Remove(pending);
-            var expires = pending.Due.AddSeconds(pending.Seconds);
-            if (expires <= now)
+            var expires = pending.UntilEnd ? DateTime.MaxValue : pending.Due.AddSeconds(pending.Seconds);
+            if (!pending.UntilEnd && expires <= now)
             {
                 continue;
             }
 
-            _active.Add(new ActiveAlert(pending.Text, pending.Color, expires, pending.Effect));
+            _active.Add(new ActiveAlert(pending.Text, pending.Color, expires, pending.Effect,
+                UntilEndKey: pending.UntilEnd ? pending.Key : null));
             sound |= pending.Sound;
         }
         return sound;
@@ -201,10 +244,16 @@ public sealed class AlertsOverlayViewModel : PresenterOverlayViewModel, IMessage
 
     private void Prune(DateTime now)
     {
-        _active.RemoveAll(alert => alert.Expires <= now);
-        if (_active.Count > MaxAlerts)
+        _active.RemoveAll(alert => alert.UntilEndKey is null && alert.Expires <= now);
+        while (_active.Count > MaxAlerts)
         {
-            _active.RemoveRange(0, _active.Count - MaxAlerts);
+            int oldestTimed = _active.FindIndex(alert => alert.UntilEndKey is null);
+            if (oldestTimed < 0)
+            {
+                break;
+            }
+
+            _active.RemoveAt(oldestTimed);
         }
     }
 
@@ -220,5 +269,5 @@ public sealed class AlertsOverlayViewModel : PresenterOverlayViewModel, IMessage
     }
 
     private sealed record PendingAlert(string Key, string Label, string Text, Brush Color, DateTime Started, DateTime Due,
-        double Seconds, AlertEffect Effect, bool Sound);
+        double Seconds, AlertEffect Effect, bool Sound, bool UntilEnd);
 }

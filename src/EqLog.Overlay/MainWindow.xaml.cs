@@ -925,6 +925,11 @@ public partial class MainWindow : Window
         {
             StatusText.Text = $"Log reader stopped: {ex.Message}";
         }
+
+        if (_overlayViewModels.TryGetValue("alerts", out var viewModel) && viewModel is AlertsOverlayViewModel alerts)
+        {
+            alerts.RetainStartStopAlerts([]);
+        }
     }
 
     private void Housekeeping(HousekeepingTick tick)
@@ -1508,6 +1513,11 @@ public partial class MainWindow : Window
     private void RebuildTriggers()
     {
         var errors = _session.ConfigureTriggers(_triggers, _characterName);
+        if (_overlayViewModels.TryGetValue("alerts", out var viewModel) && viewModel is AlertsOverlayViewModel alerts)
+        {
+            alerts.RetainStartStopAlerts(_triggers);
+        }
+
         TriggerStatusText.Text = errors.Count == 0 ? "" : "Invalid regex (trigger skipped): " +
             string.Join("; ", errors.Select(TriggerPresentation.CompileError));
         _settings.Triggers = [.. _triggers];
@@ -1549,6 +1559,46 @@ public partial class MainWindow : Window
         var trigger = new AlertTrigger();
         _triggers.Add(trigger);
         FocusTriggerField(trigger, "Name");
+    }
+
+    private void AddStunPreset_Click(object sender, RoutedEventArgs e)
+    {
+        AddPreset(AlertTriggerPresets.Stun());
+    }
+
+    private void AddFeignDeathFailedPreset_Click(object sender, RoutedEventArgs e)
+    {
+        AddPreset(AlertTriggerPresets.FeignDeathFailed());
+    }
+
+    private void AddFeignDeathBrokenPreset_Click(object sender, RoutedEventArgs e)
+    {
+        AddPreset(AlertTriggerPresets.FeignDeathBroken());
+    }
+
+    private void AddDirgePreset_Click(object sender, RoutedEventArgs e)
+    {
+        AddPreset(AlertTriggerPresets.Dirge());
+    }
+
+    private void AddPreset(AlertTrigger preset)
+    {
+        CommitTriggerEdits();
+        var trigger = AddOrFindPreset(_triggers, preset);
+        FocusTriggerField(trigger, "Name");
+    }
+
+    internal static AlertTrigger AddOrFindPreset(ICollection<AlertTrigger> triggers, AlertTrigger preset)
+    {
+        var trigger = triggers.FirstOrDefault(item => item.Simple == preset.Simple && item.Pattern == preset.Pattern &&
+            item.EndSimple == preset.EndSimple && item.EndPattern == preset.EndPattern);
+        if (trigger is null)
+        {
+            trigger = preset;
+            triggers.Add(trigger);
+        }
+
+        return trigger;
     }
 
     private void FocusTriggerField(AlertTrigger trigger, string field)
@@ -1684,7 +1734,7 @@ public partial class MainWindow : Window
         }
         else
         {
-            TriggerStatusText.Text = $"Matched: {string.Join(", ", alerts.Select(a => a.Trigger.Name))}. Showing in the Alerts overlay."
+            TriggerStatusText.Text = $"Matched: {string.Join(", ", alerts.Select(a => a.Trigger.Name + (a.IsEnd ? " (end)" : " (start)")))}. Applied in the Alerts overlay."
                 + (TriggerStatusText.Text.Length > 0 ? " " + TriggerStatusText.Text : "");
         }
     }

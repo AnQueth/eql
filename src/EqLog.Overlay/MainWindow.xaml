@@ -315,6 +315,14 @@
                                   HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
                             <Button Content="Add trigger" Click="AddTrigger_Click" local:UsageTracking.Action="AddTrigger" ToolTip="Add a new, empty alert trigger" />
+                            <Button Content="Add Feign Death failed" Click="AddFeignDeathFailedPreset_Click" local:UsageTracking.Action="AddTrigger"
+                                    ToolTip="Add the Feign Death failed alert preset." />
+                            <Button Content="Add Feign Death broken" Click="AddFeignDeathBrokenPreset_Click" local:UsageTracking.Action="AddTrigger"
+                                    ToolTip="Add the Feign Death broken alert preset." />
+                            <Button Content="Add DDD" Click="AddDirgePreset_Click" local:UsageTracking.Action="AddTrigger"
+                                    ToolTip="Add the Denon's Desperate Dirge recast reminder preset." />
+                            <Button Content="Add stun preset" Click="AddStunPreset_Click" local:UsageTracking.Action="AddTrigger"
+                                    ToolTip="Alert on You are stunned! and stop on You are no longer stunned." />
                             <Button x:Name="DeleteTriggersButton" Content="Delete selected" IsEnabled="False"
                                     Click="DeleteTriggers_Click" local:UsageTracking.Action="DeleteTriggers"
                                     ToolTip="Delete the selected alert triggers after confirmation" />
@@ -358,6 +366,7 @@
                                                 <RowDefinition Height="Auto" />
                                                 <RowDefinition Height="Auto" />
                                                 <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
                                             </Grid.RowDefinitions>
 
                                             <TextBlock Text="Name" ToolTip="A label for this trigger. It names the countdown while a Delay is running.&#10;Example: Recast Dirge" />
@@ -378,12 +387,21 @@
                                                      Text="{Binding Pattern, NotifyOnSourceUpdated=True}"
                                                      ToolTip="A regular expression matched (ignoring case) against the text after [timestamp].&#10;Use this or Simple text; either one firing triggers the alert. {C} is your character name.&#10;Example: ^{C} has fallen to the ground\.$" />
 
-                                            <WrapPanel Grid.Row="2" Grid.ColumnSpan="4" Margin="0,3,0,0">
+                                            <TextBlock Grid.Row="2" Text="End text" ToolTip="Optional plain text that removes this alert. With an end match, Secs is ignored and repeats do not create duplicate alerts." />
+                                            <TextBox Grid.Row="2" Grid.Column="1"
+                                                     Text="{Binding EndSimple, NotifyOnSourceUpdated=True}"
+                                                     ToolTip="Optional plain text matched anywhere, ignoring case. {C} is your character name. End text OR End regex stops the alert." />
+                                            <TextBlock Grid.Row="2" Grid.Column="2" Text="or End regex" />
+                                            <TextBox Grid.Row="2" Grid.Column="3" Margin="0,3,0,3" FontFamily="Consolas"
+                                                     Text="{Binding EndPattern, NotifyOnSourceUpdated=True}"
+                                                     ToolTip="Optional regex matched against the message, ignoring case. End matches take priority over start matches. Example: ^You are no longer stunned\.$" />
+
+                                            <WrapPanel Grid.Row="3" Grid.ColumnSpan="4" Margin="0,3,0,0">
                                                 <CheckBox Content="Enabled" VerticalAlignment="Center" ToolTip="Uncheck to turn this trigger off without deleting it."
                                                           IsChecked="{Binding Enabled, UpdateSourceTrigger=PropertyChanged, NotifyOnSourceUpdated=True}" />
-                                                <TextBlock Text="Secs" ToolTip="How many seconds the alert stays on screen. Default 8." />
+                                                <TextBlock Text="Secs" ToolTip="How many seconds the alert stays on screen. Default 8. Ignored when End text or End regex is set." />
                                                 <TextBox Width="52" Text="{Binding Seconds, NotifyOnSourceUpdated=True}"
-                                                         ToolTip="How many seconds the alert stays on screen. Default 8." />
+                                                         ToolTip="How many seconds the alert stays on screen. Default 8. Ignored when End text or End regex is set." />
                                                 <TextBlock Text="Delay" ToolTip="Seconds to wait after a match before alerting, such as a recast timer.&#10;A countdown shows in the Alerts overlay while waiting. 0 = alert right away." />
                                                 <TextBox Width="52" Text="{Binding DelaySeconds, NotifyOnSourceUpdated=True}"
                                                          ToolTip="Seconds to wait after a match before alerting, such as a recast timer.&#10;A countdown shows in the Alerts overlay while waiting. 0 = alert right away." />

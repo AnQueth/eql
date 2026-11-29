@@ -26,4 +26,48 @@ public sealed class TriggerPresentationTests
         Assert.Equal("bad: diagnostic", TriggerPresentation.CompileError(new("bad", "[", "diagnostic")));
         Assert.Equal("[: diagnostic", TriggerPresentation.CompileError(new("", "[", "diagnostic")));
     }
+
+    [Theory]
+    [InlineData("failed")]
+    [InlineData("broken")]
+    [InlineData("dirge")]
+    [InlineData("stun")]
+    public void AddOrFindPreset_AddsOnceAndKeepsExistingCustomizedRule(string presetName)
+    {
+        AlertTrigger MakePreset()
+        {
+            return presetName switch
+            {
+                "failed" => AlertTriggerPresets.FeignDeathFailed(),
+                "broken" => AlertTriggerPresets.FeignDeathBroken(),
+                "dirge" => AlertTriggerPresets.Dirge(),
+                "stun" => AlertTriggerPresets.Stun(),
+                _ => throw new ArgumentOutOfRangeException(nameof(presetName)),
+            };
+        }
+
+        var triggers = new List<AlertTrigger>();
+        var added = MainWindow.AddOrFindPreset(triggers, MakePreset());
+        added.Name = "Customized";
+        added.Enabled = false;
+        var selected = MainWindow.AddOrFindPreset(triggers, MakePreset());
+
+        Assert.Same(added, selected);
+        Assert.Single(triggers);
+        Assert.Equal("Customized", selected.Name);
+        Assert.False(selected.Enabled);
+    }
+
+    [Fact]
+    public void AddOrFindPreset_DifferentEndConditionCreatesAnotherRule()
+    {
+        var original = AlertTriggerPresets.Stun();
+        original.EndPattern = "another end";
+        var triggers = new List<AlertTrigger> { original };
+
+        var added = MainWindow.AddOrFindPreset(triggers, AlertTriggerPresets.Stun());
+
+        Assert.Equal(2, triggers.Count);
+        Assert.NotSame(original, added);
+    }
 }

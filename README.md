@@ -83,14 +83,27 @@ eligibility. Leveling history measures logged XP gains, not guaranteed net XP.
 
 **Alerts:** add simple text or regex rules in **Alert triggers**. Use `{C}` for
 your character and `$1` for captured text. **Test** previews an alert.
-Fresh installs include Feign Death failed/broken alerts and **DDD**, a 15-second
+New settings start without alert triggers. Use the preset buttons to add **Feign
+Death failed**, **Feign Death broken**, **DDD**, or **stun**. DDD is a 15-second
 recast reminder after your Denon's Desperate Dirge hits a mob (including critical
-hits). DDD ignores repeated hits during its countdown. Existing saved alert lists
-are not changed.
+hits) and ignores repeated hits during its countdown. Existing saved alert lists
+are not changed. Each preset button selects an existing rule with the same match
+conditions rather than adding a duplicate.
 Set **Delay** to alert some seconds after the match, such as a recast timer; the
 Alerts overlay counts down until then. **Restart on repeat** restarts the countdown
 when the line appears again. **Cooldown** (2 seconds by default) ignores repeat
 matches right after a trigger fires, so a burst of lines shows one alert.
+For start/stop alerts, fill in **End text** or **End regex**. The existing Simple
+text/Regex fields start the alert; either end field removes it, including a pending
+delay. **Secs** is ignored until the end matches. Repeated starts do not duplicate
+the alert or replay its sound, and an end allows the next start immediately.
+Start/stop alerts are retained even when newer timed alerts fill the overlay.
+Use **Add stun preset** to show `STUNNED!` on `You are stunned!` and remove it on
+`You are no longer stunned.`. It uses exact regex matches to avoid casting failures,
+resisted stuns, and chat. The button leaves existing rules unchanged and selects
+an existing stun preset instead of adding it twice. With **Sound** enabled, sound
+plays once when the alert appears. **Test** accepts both start and end lines.
+Disabling/deleting a rule or switching log sources clears its start/stop alert.
 Startup history never fires triggers. In **Log lines**, select a line and use
 **Copy message** to paste its text (without the timestamp) into an existing trigger.
 Edit variable details such as damage numbers or mob names as needed.

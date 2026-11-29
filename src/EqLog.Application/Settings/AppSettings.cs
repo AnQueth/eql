@@ -516,7 +516,7 @@ public sealed class AppSettings
         [ChatChannel.Tell, ChatChannel.Group, ChatChannel.Guild, ChatChannel.Raid, ChatChannel.Fellowship, ChatChannel.Say, ChatChannel.Shout];
 
     /// <summary>Custom alerts. They fire only for lines written while the app is following the log, never for history.</summary>
-    public List<AlertTrigger> Triggers { get; set; } = AlertTrigger.Defaults();
+    public List<AlertTrigger> Triggers { get; set; } = [];
 
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? ExtensionData

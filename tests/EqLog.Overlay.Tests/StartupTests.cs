@@ -37,7 +37,13 @@ internal static class StartupTests
             Name = "Startup test",
             Colors = ThemePalette.ColorKeys.ToDictionary(key => key, _ => "#808080"),
         };
-        var settings = new AppSettings { Theme = theme, OnlyWhenGameVisible = false, DisplayScale = 1.25 };
+        var settings = new AppSettings
+        {
+            Theme = theme,
+            OnlyWhenGameVisible = false,
+            DisplayScale = 1.25,
+            Triggers = [AlertTriggerPresets.Stun()],
+        };
         foreach (var definition in OverlayPresenters.All)
         {
             settings.Overlays[definition.Key] = new OverlayPlacement

@@ -1,7 +1,38 @@
 <FlowDocument xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-              Tag="1.0.51" FontFamily="Segoe UI" FontSize="14" PagePadding="24"
+              Tag="1.0.52" FontFamily="Segoe UI" FontSize="14" PagePadding="24"
               TextAlignment="Left" Foreground="{DynamicResource NightText}"
               Background="{DynamicResource NightBackground}">
+    <Paragraph FontSize="26" FontWeight="Bold" Foreground="{DynamicResource Pumpkin}" Margin="0,0,0,6">
+        What's New in 1.0.52
+    </Paragraph>
+    <Paragraph Foreground="{DynamicResource NightMuted}" Margin="0,0,0,6">
+        Released November 29, 2026 at 11:51 AM CT.
+    </Paragraph>
+    <Section>
+        <Paragraph FontSize="19" FontWeight="Bold" Foreground="{DynamicResource Pumpkin}">
+            Add alert presets only when you want them
+        </Paragraph>
+        <Paragraph>
+            New settings start with an empty Alert triggers list. In Settings &gt; Alert
+            triggers, use Add Feign Death failed, Add Feign Death broken, Add DDD, or
+            Add stun preset to add a ready-to-use rule. The buttons select a matching
+            existing rule instead of adding another copy. Existing saved alert lists
+            are preserved.
+        </Paragraph>
+    </Section>
+    <Section>
+        <Paragraph FontSize="19" FontWeight="Bold" Foreground="{DynamicResource Pumpkin}">
+            Keep alerts visible until their end text
+        </Paragraph>
+        <Paragraph>
+            In Settings &gt; Alert triggers, set End text or End regex on a rule to clear
+            its alert when a matching line arrives. The alert stays visible regardless
+            of Secs; repeated start lines do not duplicate it or replay its sound. End
+            lines also cancel a pending delay, and removing or disabling a rule or
+            switching logs clears its active alert. Add stun preset matches You are
+            stunned! and ends on You are no longer stunned. Test accepts either line.
+        </Paragraph>
+    </Section>
     <Paragraph FontSize="26" FontWeight="Bold" Foreground="{DynamicResource Pumpkin}" Margin="0,0,0,6">
         What's New in 1.0.51
     </Paragraph>

@@ -7,9 +7,9 @@ public class TriggerMatcherTests
     private const string Fell = "[Tue Oct 27 12:00:05 2026] Quethrosar has fallen to the ground.";
 
     [Fact]
-    public void DefaultFeignDeathTriggerMatchesOnlyYourCharacter()
+    public void FeignDeathFailedPresetMatchesOnlyYourCharacter()
     {
-        var matcher = new TriggerMatcher(AlertTrigger.Defaults(), "Quethrosar");
+        var matcher = new TriggerMatcher([FeignDeathFailed()], "Quethrosar");
 
         var alert = Assert.Single(matcher.Match([Fell, "[Tue Oct 27 12:00:06 2026] Xath has fallen to the ground."]));
         Assert.Equal("FEIGN DEATH FAILED!", alert.Trigger.Text);
@@ -17,13 +17,28 @@ public class TriggerMatcherTests
         Assert.True(alert.Trigger.Sound);
     }
 
+    [Fact]
+    public void FeignDeathBrokenPresetCapturesCause()
+    {
+        var matcher = new TriggerMatcher([new AlertTrigger
+        {
+            Pattern = @"^You are no longer feigning death, because (.+)\.$",
+            Text = "Feign broken: $1",
+        }], "Quethrosar");
+
+        var alert = Assert.Single(matcher.Match(["You are no longer feigning death, because a spell hit you."]));
+
+        Assert.Equal("a spell hit you", alert.Captures.Groups[1].Value);
+        Assert.Equal("Feign broken: $1", alert.Trigger.Text);
+    }
+
     [Theory]
     [InlineData("You hit a goblin for 361 points of magic damage by Denon's Desperate Dirge.")]
     [InlineData("You hit a goblin for 361 points of magic damage by Denon's Desperate Dirge X.")]
     [InlineData("You hit a goblin for 722 points of magic damage by Denon's Desperate Dirge X. (Critical)")]
-    public void DefaultDirgeTriggerStartsAFifteenSecondRecastTimerOnYourHit(string message)
+    public void DirgePresetStartsAFifteenSecondRecastTimerOnYourHit(string message)
     {
-        var matcher = new TriggerMatcher(AlertTrigger.Defaults(), "Quethrosar");
+        var matcher = new TriggerMatcher([Dirge()], "Quethrosar");
 
         var alert = Assert.Single(matcher.Match([message]));
 
@@ -39,9 +54,9 @@ public class TriggerMatcherTests
     [InlineData("Coercer T`vala resisted your Denon's Desperate Dirge X!")]
     [InlineData("Anotherbard hit a goblin for 361 points of magic damage by Denon's Desperate Dirge X.")]
     [InlineData("You hit a goblin for 361 points of magic damage by Rend X.")]
-    public void DefaultDirgeTriggerDoesNotStartOnUnrelatedLines(string message)
+    public void DirgePresetDoesNotStartOnUnrelatedLines(string message)
     {
-        var matcher = new TriggerMatcher(AlertTrigger.Defaults(), "Quethrosar");
+        var matcher = new TriggerMatcher([Dirge()], "Quethrosar");
 
         Assert.Empty(matcher.Match([message]));
     }
@@ -104,6 +119,27 @@ public class TriggerMatcherTests
         Assert.Empty(matcher.Errors);
     }
 
+    private static AlertTrigger FeignDeathFailed()
+    {
+        return new AlertTrigger
+        {
+            Name = "Feign Death failed",
+            Pattern = @"^{C} has fallen to the ground\.$",
+            Text = "FEIGN DEATH FAILED!",
+            Sound = true,
+        };
+    }
+
+    private static AlertTrigger Dirge()
+    {
+        return new AlertTrigger
+        {
+            Name = "DDD",
+            Pattern = @"^You hit .+ for \d+ points of magic damage by Denon's Desperate Dirge.*\.(?: \(Critical\))?$",
+            DelaySeconds = 15,
+        };
+    }
+
     [Fact]
     public void SimpleTextOrRegexFiresOnceAndPrefersRegexCaptures()
     {
@@ -143,7 +179,7 @@ public class TriggerMatcherTests
     [Fact]
     public void UnknownCharacterNameMatchesAnyName()
     {
-        var matcher = new TriggerMatcher(AlertTrigger.Defaults(), null);
+        var matcher = new TriggerMatcher([FeignDeathFailed()], null);
         Assert.Single(matcher.Match(["[Tue Oct 27 12:00:06 2026] Xath has fallen to the ground."]));
     }
 
@@ -158,5 +194,66 @@ public class TriggerMatcherTests
         var second = Assert.Single(matcher.Match([Fell]));
         Assert.Equal("original", second.Trigger.Text);
         Assert.Equal("Que", first.CharacterName);
+    }
+
+    [Fact]
+    public void StunPresetMatchesOnlyPlayerTransitionsInLogOrder()
+    {
+        var matcher = new TriggerMatcher([new AlertTrigger
+        {
+            Pattern = @"^You are stunned!$",
+            EndPattern = @"^You are no longer stunned\.$",
+            Text = "STUNNED!",
+        }], "Quethrosar");
+        var alerts = matcher.Match(
+        [
+            "[Wed Oct 21 19:31:39 2026] You are stunned!",
+            "[Wed Oct 21 19:31:39 2026] For a few heartbeats, further stuns will not take hold.",
+            "[Wed Oct 21 19:31:40 2026] You can't cast spells while stunned!",
+            "[Wed Oct 21 19:31:43 2026] You remain stunned, but another stun fails to take hold.",
+            "[Wed Oct 21 19:31:46 2026] You are no longer stunned.",
+            "You avoid the stunning blow.",
+            "You resist a scareling pet's Stun!",
+            "a goblin is stunned by scintillating colors.",
+            "You say, 'You are stunned!'",
+        ]);
+
+        Assert.Equal([false, true], alerts.Select(alert => alert.IsEnd));
+        Assert.Equal(7, (alerts[1].LogTime - alerts[0].LogTime).TotalSeconds);
+        Assert.Empty(matcher.Errors);
+    }
+
+    [Fact]
+    public void EndMatchersUseLiteralTextOrRegexAndEndTakesPriority()
+    {
+        var matcher = new TriggerMatcher(
+        [
+            new AlertTrigger
+            {
+                Simple = "status",
+                EndSimple = "{C} status ended.",
+                EndPattern = @"^status (?<state>done)$",
+            },
+        ], "Que");
+
+        var alerts = matcher.Match(["status started", "QUE STATUS ENDED.", "status done", "status endedX"]);
+
+        Assert.Equal([false, true, true, false], alerts.Select(alert => alert.IsEnd));
+        Assert.Equal("done", alerts[2].Captures.Groups["state"].Value);
+    }
+
+    [Fact]
+    public void InvalidEndRegexReportsErrorAndSkipsRuleUnlessEndTextWorks()
+    {
+        var matcher = new TriggerMatcher(
+        [
+            new AlertTrigger { Name = "bad", Simple = "start", EndPattern = "[" },
+            new AlertTrigger { Name = "fallback", Simple = "start", EndPattern = "[", EndSimple = "end" },
+        ], null);
+
+        Assert.Equal(2, matcher.Errors.Count);
+        Assert.All(matcher.Errors, error => Assert.Contains("End regex", error.Diagnostic));
+        Assert.Equal(1, matcher.Count);
+        Assert.Equal([false, true], matcher.Match(["start", "end"]).Select(alert => alert.IsEnd));
     }
 }

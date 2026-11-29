@@ -1,5 +1,6 @@
 using System.Text.Json;
 using EqLog.Application.Settings;
+using EqLog.Core.Triggers;
 
 namespace EqLog.Infrastructure.Tests;
 
@@ -62,19 +63,77 @@ public sealed class SettingsRepositoryTests : IDisposable
     }
 
     [Fact]
-    public async Task FreshInstallIncludesRecastPresetAndPreservesItOnSave()
+    public async Task FreshInstallStartsWithoutAlertTriggers()
     {
         var repository = new SettingsRepository(Path.Combine(_folder, "settings.json"));
         var fresh = await repository.LoadAsync();
-        var dirge = Assert.Single(fresh.Triggers, trigger => trigger.Name == "DDD");
-        Assert.Equal(15, dirge.DelaySeconds);
-        Assert.Contains(fresh.Triggers, trigger => trigger.Name == "Feign Death failed");
-        Assert.Contains(fresh.Triggers, trigger => trigger.Name == "Feign Death broken");
+        Assert.Empty(fresh.Triggers);
 
         await repository.SaveAsync(fresh.Snapshot());
         var loaded = await repository.LoadAsync();
 
-        Assert.Equal(15, Assert.Single(loaded.Triggers, trigger => trigger.Name == "DDD").DelaySeconds);
+        Assert.Empty(loaded.Triggers);
+    }
+
+    [Fact]
+    public async Task PreviouslySavedDefaultRulesArePreserved()
+    {
+        string path = Path.Combine(_folder, "settings.json");
+        var repository = new SettingsRepository(path);
+        var settings = new AppSettings
+        {
+            Triggers =
+            [
+                new AlertTrigger { Name = "Feign Death failed", Pattern = @"^{C} has fallen to the ground\.$" },
+                new AlertTrigger { Name = "Feign Death broken", Pattern = @"^You are no longer feigning death, because (.+)\.$" },
+                new AlertTrigger
+                {
+                    Name = "DDD",
+                    Pattern = @"^You hit .+ for \d+ points of magic damage by Denon's Desperate Dirge.*\.(?: \(Critical\))?$",
+                    DelaySeconds = 15,
+                },
+            ],
+        };
+        settings.Triggers[0].Text = "Customized";
+        await repository.SaveAsync(settings.Snapshot());
+
+        var loaded = await new SettingsRepository(path).LoadAsync();
+
+        Assert.Equal(["Feign Death failed", "Feign Death broken", "DDD"], loaded.Triggers.Select(trigger => trigger.Name));
+        Assert.Equal("Customized", loaded.Triggers[0].Text);
+        Assert.Equal(15, loaded.Triggers[2].DelaySeconds);
+    }
+
+    [Fact]
+    public async Task StartStopFieldsRoundTripWithoutChangingExistingTimedRules()
+    {
+        Directory.CreateDirectory(_folder);
+        string path = Path.Combine(_folder, "settings.json");
+        await File.WriteAllTextAsync(path, """{"Triggers":[{"Name":"Timed","Simple":"hit","Seconds":3}]}""");
+        var repository = new SettingsRepository(path);
+        var settings = await repository.LoadAsync();
+        var onlyTrigger = Assert.Single(settings.Triggers);
+        Assert.True(string.IsNullOrEmpty(onlyTrigger.EndSimple));
+        Assert.True(string.IsNullOrEmpty(onlyTrigger.EndPattern));
+        var stun = new AlertTrigger
+        {
+            Name = "Stunned",
+            Pattern = @"^You are stunned!$",
+            EndPattern = @"^You are no longer stunned\.$",
+            Text = "STUNNED!",
+        };
+        stun.EndSimple = "You are no longer stunned.";
+        settings.Triggers.Add(stun);
+
+        await repository.SaveAsync(settings.Snapshot());
+        var loaded = await repository.LoadAsync();
+        var matcher = new TriggerMatcher(loaded.Triggers, "Que");
+        var alerts = matcher.Match(["hit", "You are stunned!", "You are no longer stunned."]);
+
+        Assert.Equal([false, false, true], alerts.Select(alert => alert.IsEnd));
+        Assert.Equal(3, alerts[0].Trigger.Seconds);
+        Assert.Equal(stun.EndSimple, alerts[2].Trigger.EndSimple);
+        Assert.Equal(stun.EndPattern, alerts[2].Trigger.EndPattern);
     }
 
     [Theory]
