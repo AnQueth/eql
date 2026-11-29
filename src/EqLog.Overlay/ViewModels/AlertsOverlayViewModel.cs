@@ -131,7 +131,7 @@ public sealed class AlertsOverlayViewModel : PresenterOverlayViewModel, IMessage
             bool untilEnd = HasEnd(alert.Trigger);
             var expires = untilEnd ? DateTime.MaxValue : now.AddSeconds(Seconds(alert.Trigger.Seconds));
             _active.Add(new ActiveAlert(text.Text, Brush(alert.Trigger.Color), expires,
-                alert.Trigger.Effect, UntilEndKey: untilEnd ? key : null));
+                alert.Trigger.Effect, UntilEndKey: untilEnd ? key : null, Id: Guid.NewGuid()));
             sound |= alert.Trigger.Sound;
         }
         sound |= Release(now);
@@ -152,6 +152,33 @@ public sealed class AlertsOverlayViewModel : PresenterOverlayViewModel, IMessage
         }
         Prune(frame.Now);
         return base.CreateView(frame) with { Alerts = [.. Waiting(frame.Now), .. _active] };
+    }
+
+    /// <inheritdoc />
+    protected override bool OnDismissAlert(Guid id)
+    {
+        int activeIndex = _active.FindIndex(alert => alert.Id == id);
+        if (activeIndex >= 0)
+        {
+            var alert = _active[activeIndex];
+            _active.RemoveAt(activeIndex);
+            if (alert.UntilEndKey is { } key)
+            {
+                _lastMatched.Remove(key);
+            }
+            return true;
+        }
+
+        int pendingIndex = _pending.FindIndex(alert => alert.Id == id);
+        if (pendingIndex >= 0)
+        {
+            var pending = _pending[pendingIndex];
+            _pending.RemoveAt(pendingIndex);
+            _lastMatched.Remove(pending.Key);
+            return true;
+        }
+
+        return false;
     }
 
     private static double Seconds(double seconds)
@@ -198,7 +225,7 @@ public sealed class AlertsOverlayViewModel : PresenterOverlayViewModel, IMessage
         }
 
         string label = string.IsNullOrWhiteSpace(trigger.Name) ? text : trigger.Name.Trim();
-        var pending = new PendingAlert(key, label, text, Brush(trigger.Color), now, now.AddSeconds(delay),
+        var pending = new PendingAlert(Guid.NewGuid(), key, label, text, Brush(trigger.Color), now, now.AddSeconds(delay),
             HasEnd(trigger) ? 0 : Seconds(trigger.Seconds), trigger.Effect, trigger.Sound, HasEnd(trigger));
         if (index >= 0)
         {
@@ -224,7 +251,7 @@ public sealed class AlertsOverlayViewModel : PresenterOverlayViewModel, IMessage
             }
 
             _active.Add(new ActiveAlert(pending.Text, pending.Color, expires, pending.Effect,
-                UntilEndKey: pending.UntilEnd ? pending.Key : null));
+                UntilEndKey: pending.UntilEnd ? pending.Key : null, Id: pending.Id));
             sound |= pending.Sound;
         }
         return sound;
@@ -238,7 +265,7 @@ public sealed class AlertsOverlayViewModel : PresenterOverlayViewModel, IMessage
             double total = (p.Due - p.Started).TotalSeconds;
             double left = (p.Due - now).TotalSeconds;
             double progress = total > 0 ? Math.Clamp(1 - (left / total), 0, 1) : 1;
-            return new ActiveAlert(p.Label, p.Color, p.Due, Countdown: $"{Math.Ceiling(left):0}s", Progress: progress);
+            return new ActiveAlert(p.Label, p.Color, p.Due, Countdown: $"{Math.Ceiling(left):0}s", Progress: progress, Id: p.Id);
         });
     }
 
@@ -268,6 +295,6 @@ public sealed class AlertsOverlayViewModel : PresenterOverlayViewModel, IMessage
         return brush;
     }
 
-    private sealed record PendingAlert(string Key, string Label, string Text, Brush Color, DateTime Started, DateTime Due,
+    private sealed record PendingAlert(Guid Id, string Key, string Label, string Text, Brush Color, DateTime Started, DateTime Due,
         double Seconds, AlertEffect Effect, bool Sound, bool UntilEnd);
 }

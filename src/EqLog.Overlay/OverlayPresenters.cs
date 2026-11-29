@@ -18,9 +18,10 @@ public sealed record OverlayDefinition(string Key, string Caption, double Width,
 
 /// <summary>An alert currently on screen. A non-null <paramref name="Countdown"/> marks a delayed alert that is still waiting;
 /// <paramref name="Progress"/> is how much of its wait has passed (0-1).
-/// <paramref name="UntilEndKey"/> identifies an alert retained until its end match.</summary>
+/// <paramref name="UntilEndKey"/> identifies an alert retained until its end match;
+/// <paramref name="Id"/> identifies the individual alert or countdown for dismissal.</summary>
 public sealed record ActiveAlert(string Text, Brush Color, DateTime Expires, AlertEffect Effect = AlertEffect.None,
-    string? Countdown = null, double Progress = 0, string? UntilEndKey = null);
+    string? Countdown = null, double Progress = 0, string? UntilEndKey = null, Guid? Id = null);
 
 /// <summary>Per-render options the presenters need from the app.</summary>
 public sealed record OverlayView(ISet<ChatChannel> ChatChannels, IReadOnlyList<ActiveAlert> Alerts, int LootGrouping = 0,
@@ -411,8 +412,9 @@ public static class OverlayPresenters
     {
         var rows = view.Alerts.Reverse()
             .Select(a => a.Countdown is null
-                ? new OverlayRow(a.Text, Foreground: a.Color, Wrap: true, Bold: true, Scale: 1.6, Effect: a.Effect)
-                : new OverlayRow(a.Text, a.Countdown, a.Progress, TimerBar, Foreground: a.Color))
+                ? new OverlayRow(a.Text, Foreground: a.Color, Wrap: true, Bold: true, Scale: 1.6, Effect: a.Effect,
+                    DismissAlertId: a.Id)
+                : new OverlayRow(a.Text, a.Countdown, a.Progress, TimerBar, Foreground: a.Color, DismissAlertId: a.Id))
             .ToList();
         return new("Alerts", null, rows);
     }

@@ -104,6 +104,9 @@ resisted stuns, and chat. The button leaves existing rules unchanged and selects
 an existing stun preset instead of adding it twice. With **Sound** enabled, sound
 plays once when the alert appears. **Test** accepts both start and end lines.
 Disabling/deleting a rule or switching log sources clears its start/stop alert.
+Click an alert or its delay countdown in the Alerts panel to dismiss it. For a
+floating panel, unlock overlays with **Ctrl+Shift+L** first; locked overlays pass
+clicks through to the game.
 Startup history never fires triggers. In **Log lines**, select a line and use
 **Copy message** to paste its text (without the timestamp) into an existing trigger.
 Edit variable details such as damage numbers or mob names as needed.

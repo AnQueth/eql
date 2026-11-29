@@ -368,6 +368,81 @@ public sealed class OverlayMessagePumpTests
         });
     }
 
+    [Fact]
+    public void AlertsOverlay_DismissedStartStopAlertDoesNotReappearAndCanStartAgain()
+    {
+        RunOnDispatcher(() =>
+        {
+            var definition = Assert.Single(OverlayPresenters.All, item => item.Key == "alerts");
+            var now = new DateTime(2026, 11, 1);
+            var vm = new AlertsOverlayViewModel(definition, NullOverlayActions.Instance, EmptyOverlayViewSource.Instance,
+                () =>
+                {
+                }, error => Assert.Fail(error), () => now);
+            var stun = AlertTriggerPresets.Stun();
+            stun.CooldownSeconds = 60;
+            var matcher = new TriggerMatcher([stun], "Que");
+            var engine = new LogEngine();
+            var frame = new OverlayFrameMessage(
+                new LogSessionFrame(engine.Snapshot(now), [], false, EngineQuerySnapshot.Capture(engine)),
+                now, new TailProgress(0, 0, 0, true));
+
+            vm.Receive(new TriggerAlertsMessage(matcher.Match(["You are stunned!"])));
+            vm.Receive(frame);
+            var row = Assert.Single(vm.Rows);
+            Assert.True(row.IsClickable);
+            vm.ActivateRowCommand.Execute(row);
+            Assert.Empty(vm.Rows);
+            Assert.Empty(vm.ActiveAlerts);
+            vm.Receive(frame);
+            Assert.Empty(vm.Rows);
+
+            vm.Receive(new TriggerAlertsMessage(matcher.Match(["You are stunned!"])));
+            vm.Receive(frame);
+            Assert.Single(vm.ActiveAlerts);
+            vm.ActivateRowCommand.Execute(row);
+            Assert.Single(vm.ActiveAlerts);
+            Assert.Single(vm.Rows);
+            return Task.CompletedTask;
+        });
+    }
+
+    [Fact]
+    public void AlertsOverlay_DismissingCountdownCancelsItAndAllowsAnotherStart()
+    {
+        RunOnDispatcher(() =>
+        {
+            var definition = Assert.Single(OverlayPresenters.All, item => item.Key == "alerts");
+            var now = new DateTime(2026, 11, 1);
+            int sounds = 0;
+            var vm = new AlertsOverlayViewModel(definition, NullOverlayActions.Instance, EmptyOverlayViewSource.Instance,
+                () => sounds++, error => Assert.Fail(error), () => now);
+            var trigger = AlertTriggerPresets.Stun();
+            trigger.DelaySeconds = 5;
+            trigger.CooldownSeconds = 60;
+            var matcher = new TriggerMatcher([trigger], "Que");
+            var engine = new LogEngine();
+            var frame = new OverlayFrameMessage(
+                new LogSessionFrame(engine.Snapshot(now), [], false, EngineQuerySnapshot.Capture(engine)),
+                now, new TailProgress(0, 0, 0, true));
+
+            vm.Receive(new TriggerAlertsMessage(matcher.Match(["You are stunned!"])));
+            vm.Receive(frame);
+            var row = Assert.Single(vm.Rows);
+            vm.ActivateRowCommand.Execute(row);
+            Assert.Empty(vm.WaitingAlerts);
+            Assert.Empty(vm.Rows);
+            now = now.AddSeconds(6);
+            vm.Receive(new TriggerAlertsMessage([]));
+            Assert.Empty(vm.ActiveAlerts);
+            Assert.Equal(0, sounds);
+
+            vm.Receive(new TriggerAlertsMessage(matcher.Match(["You are stunned!"])));
+            Assert.Single(vm.WaitingAlerts);
+            return Task.CompletedTask;
+        });
+    }
+
     private static TriggerAlert Alert(string text, bool sound, double seconds = 8)
     {
         var trigger = new AlertTrigger { Name = text, Simple = text, Text = text, Sound = sound, Seconds = seconds };

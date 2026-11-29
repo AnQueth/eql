@@ -660,6 +660,12 @@ public class OverlayViewModel : ObservableObject, IOverlayFrameReceiver, IWikiIc
     {
     }
 
+    /// <summary>Dismisses an alert row if it still identifies a current alert or countdown.</summary>
+    protected virtual bool OnDismissAlert(Guid id)
+    {
+        return false;
+    }
+
     private void OpenTitleLink()
     {
         if (_titleLink is { } url)
@@ -681,6 +687,10 @@ public class OverlayViewModel : ObservableObject, IOverlayFrameReceiver, IWikiIc
         else if (row.Row.Link is { } link)
         {
             Actions.OpenLink(link);
+        }
+        else if (row.Row.DismissAlertId is { } id && OnDismissAlert(id))
+        {
+            Rows.Remove(row);
         }
     }
 }

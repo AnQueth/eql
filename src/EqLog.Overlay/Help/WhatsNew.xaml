@@ -1,7 +1,24 @@
 <FlowDocument xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-              Tag="1.0.52" FontFamily="Segoe UI" FontSize="14" PagePadding="24"
+              Tag="1.0.53" FontFamily="Segoe UI" FontSize="14" PagePadding="24"
               TextAlignment="Left" Foreground="{DynamicResource NightText}"
               Background="{DynamicResource NightBackground}">
+    <Paragraph FontSize="26" FontWeight="Bold" Foreground="{DynamicResource Pumpkin}" Margin="0,0,0,6">
+        What's New in 1.0.53
+    </Paragraph>
+    <Paragraph Foreground="{DynamicResource NightMuted}" Margin="0,0,0,6">
+        Released November 29, 2026 at 12:12 PM CT.
+    </Paragraph>
+    <Section>
+        <Paragraph FontSize="19" FontWeight="Bold" Foreground="{DynamicResource Pumpkin}">
+            Dismiss alerts with a click
+        </Paragraph>
+        <Paragraph>
+            In the Alerts panel, click an alert or delay countdown to dismiss just that
+            item. Dismissing a start/stop alert also lets the next start line show a new
+            alert. Locked floating overlays pass clicks through to the game; unlock them
+            with Ctrl+Shift+L before dismissing. Docked alerts can be clicked directly.
+        </Paragraph>
+    </Section>
     <Paragraph FontSize="26" FontWeight="Bold" Foreground="{DynamicResource Pumpkin}" Margin="0,0,0,6">
         What's New in 1.0.52
     </Paragraph>

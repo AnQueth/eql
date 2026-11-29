@@ -17,6 +17,7 @@ using EqLog.Application.Sessions;
 using EqLog.Core;
 using EqLog.Core.Parsing;
 using EqLog.Core.Tracking;
+using EqLog.Core.Triggers;
 using EqLog.Overlay.Messaging;
 using EqLog.Overlay.ViewModels;
 using EqLog.Overlay.Views;
@@ -104,6 +105,7 @@ public sealed class OverlayChromeTests
                 VerifyMobInfoTitleAlwaysVisible();
                 VerifyMobAndNpcOverlayTemplates();
                 VerifyBreakdownButtonsUsePressClickMode();
+                VerifyAlertRowDismissal();
                 VerifyDpsRecentFightsScrolling();
                 VerifyFloatingPlacement();
                 VerifyDockWindowBindings();
@@ -1207,6 +1209,35 @@ public sealed class OverlayChromeTests
         Assert.Equal(ClickMode.Press, refreshedButton.ClickMode);
         Click(refreshedButton);
         Assert.Equal("Updated", actions.Breakdowns[^1].Title);
+    }
+
+    private static void VerifyAlertRowDismissal()
+    {
+        var now = DateTime.UtcNow;
+        var definition = Assert.Single(OverlayPresenters.All, item => item.Key == "alerts");
+        var vm = new AlertsOverlayViewModel(definition, NullOverlayActions.Instance, EmptyOverlayViewSource.Instance,
+            () =>
+            {
+            }, error => Assert.Fail(error), () => now);
+        var matcher = new TriggerMatcher(
+            [new AlertTrigger { Simple = "hit", Text = "Hit", CooldownSeconds = 0, Seconds = 30 }], "Que");
+        vm.Receive(new TriggerAlertsMessage(matcher.Match(["hit", "hit"])));
+        var frame = CreateOverlayFrame("Que") with { Now = now };
+        vm.Receive(frame);
+        var panel = new OverlayPanel(vm);
+        Layout(panel, 300, 200);
+
+        var buttons = Descendants(panel).OfType<Button>()
+            .Where(button => Equals(button.ToolTip, "Click to dismiss alert")).ToArray();
+        Assert.Equal(2, buttons.Length);
+        Assert.All(buttons, button => Assert.Equal(ClickMode.Press, button.ClickMode));
+        var removed = Assert.IsType<OverlayRowViewModel>(buttons[0].DataContext).Row.DismissAlertId;
+        Click(buttons[0]);
+        Assert.Single(vm.Rows);
+        Assert.Single(vm.ActiveAlerts);
+        Assert.NotEqual(removed, vm.ActiveAlerts[0].Id);
+        vm.Receive(frame);
+        Assert.Single(vm.Rows);
     }
 
     private static void VerifyDpsRecentFightsScrolling()

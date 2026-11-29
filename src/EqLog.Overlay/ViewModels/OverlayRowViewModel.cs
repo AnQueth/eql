@@ -604,7 +604,8 @@ public sealed class OverlayRowViewModel
     {
         get
         {
-            return Row.LootItem is not null || Row.Breakdown is not null || Row.Link is not null;
+            return Row.LootItem is not null || Row.Breakdown is not null || Row.Link is not null ||
+                Row.DismissAlertId is not null;
         }
     }
 
@@ -622,7 +623,7 @@ public sealed class OverlayRowViewModel
     {
         get
         {
-            return Row.Breakdown is null ? ClickMode.Release : ClickMode.Press;
+            return Row.Breakdown is not null || Row.DismissAlertId is not null ? ClickMode.Press : ClickMode.Release;
         }
     }
 
@@ -638,6 +639,10 @@ public sealed class OverlayRowViewModel
             if (Row.LootItem is not null)
             {
                 return $"Open {Row.LootItem} on EQLWiki (right-click for quest references)";
+            }
+            if (Row.DismissAlertId is not null)
+            {
+                return "Click to dismiss alert";
             }
             return Row.ToolTip ?? "Open on EQLWiki";
         }
