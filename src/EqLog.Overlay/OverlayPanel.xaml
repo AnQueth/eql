@@ -33,9 +33,10 @@
 
             <Style x:Key="HeaderButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
                 <Setter Property="FontSize" Value="11" />
-                <Setter Property="Padding" Value="5,0,5,0" />
-                <Setter Property="Margin" Value="4,0,0,0" />
-                <Setter Property="VerticalAlignment" Value="Top" />
+                <Setter Property="Padding" Value="4,0,4,0" />
+                <Setter Property="Margin" Value="2,0,0,0" />
+                <Setter Property="Height" Value="20" />
+                <Setter Property="VerticalAlignment" Value="Center" />
                 <Setter Property="Cursor" Value="Hand" />
                 <Setter Property="Focusable" Value="False" />
                 <Setter Property="Background" Value="{DynamicResource NightRaised}" />
@@ -210,61 +211,68 @@
                                     <GradientStop Color="{DynamicResource DockTitleBorderBottomColor}" Offset="1" />
                                 </LinearGradientBrush>
                             </Border.BorderBrush>
-                            <DockPanel x:Name="Header">
+                            <DockPanel x:Name="Header" MinHeight="22">
                                 <ContentControl x:Name="HeaderExtras" DockPanel.Dock="Bottom" Focusable="False"
                                                 Content="{Binding}" ContentTemplateSelector="{StaticResource OverlayHeaderSelector}" />
-                                <Thumb x:Name="DragHandleThumb" DockPanel.Dock="Left" Width="28" Height="22" Margin="0,0,6,0"
+                                <Button x:Name="HeaderMenuButton" DockPanel.Dock="Right" Style="{StaticResource HeaderButton}"
+                                        Width="22" Padding="0" Content="&#x22EE;" ToolTip="Overlay options"
+                                        views:ContextMenuOnClick.IsEnabled="True"
+                                        Visibility="{Binding ShowDockButton, Converter={StaticResource VisibleWhenTrue}}">
+                                    <Button.ContextMenu>
+                                        <ContextMenu x:Name="HeaderMenu"
+                                                     DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                                            <MenuItem x:Name="DockButton" Header="{Binding DockButtonText}"
+                                                      ToolTip="{Binding DockButtonToolTip}"
+                                                      Command="{Binding ToggleDockCommand}"
+                                                      Visibility="{Binding ShowDockButton, Converter={StaticResource VisibleWhenTrue}}" />
+                                            <MenuItem x:Name="WorkspaceButton" Header="Move to workspace"
+                                                      ItemsSource="{Binding WorkspaceOptions}"
+                                                      Visibility="{Binding ShowWorkspaceButton, Converter={StaticResource VisibleWhenTrue}}">
+                                                <MenuItem.ItemContainerStyle>
+                                                    <Style TargetType="MenuItem">
+                                                        <Setter Property="Header" Value="{Binding Name}" />
+                                                        <Setter Property="IsEnabled" Value="{Binding IsEnabled}" />
+                                                        <Setter Property="Command"
+                                                                Value="{Binding DataContext.MoveToWorkspaceCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                                        <Setter Property="CommandParameter" Value="{Binding}" />
+                                                    </Style>
+                                                </MenuItem.ItemContainerStyle>
+                                            </MenuItem>
+                                            <Separator Visibility="{Binding ShowBackgroundControls, Converter={StaticResource VisibleWhenTrue}}" />
+                                            <MenuItem StaysOpenOnClick="True" Padding="0"
+                                                      Visibility="{Binding ShowBackgroundControls, Converter={StaticResource VisibleWhenTrue}}">
+                                                <MenuItem.Header>
+                                                    <StackPanel x:Name="BackgroundControls" Orientation="Horizontal" Margin="8,4"
+                                                                VerticalAlignment="Center" TextElement.Foreground="{DynamicResource NightMuted}"
+                                                                Visibility="{Binding ShowBackgroundControls, Converter={StaticResource VisibleWhenTrue}}">
+                                                        <TextBlock Text="Opacity" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                                        <Slider x:Name="BackgroundSlider" Minimum="0" Maximum="1" TickFrequency="0.05"
+                                                                SmallChange="0.05" LargeChange="0.1" IsSnapToTickEnabled="True"
+                                                                Width="96" Height="20" Focusable="False"
+                                                                AutoToolTipPlacement="BottomRight" AutoToolTipPrecision="2"
+                                                                Value="{Binding BackgroundOpacity, Mode=TwoWay}"
+                                                                ToolTip="{Binding BackgroundOpacityToolTip}" />
+                                                    </StackPanel>
+                                                </MenuItem.Header>
+                                            </MenuItem>
+                                        </ContextMenu>
+                                    </Button.ContextMenu>
+                                </Button>
+                                <Thumb x:Name="DragHandleThumb" DockPanel.Dock="Left" Width="16" Height="16" Margin="0,0,4,0"
                                        Cursor="SizeAll" VerticalAlignment="Center" Focusable="False"
                                        ToolTip="Drag here to move this overlay. Only this grip moves it."
                                        IsEnabled="{Binding ShowDragHandle}"
                                        Visibility="{Binding ShowDragHandle, Converter={StaticResource VisibleWhenTrue}}">
                                     <Thumb.Template>
                                         <ControlTemplate TargetType="Thumb">
-                                            <Border Background="{DynamicResource NightRaised}" BorderBrush="{DynamicResource Pumpkin}"
-                                                    BorderThickness="1" CornerRadius="3">
-                                                <TextBlock Text="&#x2630;" FontSize="12" HorizontalAlignment="Center"
+                                            <Border Background="Transparent">
+                                                <TextBlock Text="&#x2630;" FontSize="10" HorizontalAlignment="Center"
                                                            VerticalAlignment="Center" Foreground="{DynamicResource Pumpkin}" />
                                             </Border>
                                         </ControlTemplate>
                                     </Thumb.Template>
                                 </Thumb>
-                                <Button x:Name="DockButton" DockPanel.Dock="Right" Style="{StaticResource HeaderButton}"
-                                        Content="{Binding DockButtonText}" ToolTip="{Binding DockButtonToolTip}"
-                                        Command="{Binding ToggleDockCommand}"
-                                        Visibility="{Binding ShowDockButton, Converter={StaticResource VisibleWhenTrue}}" />
-                                <StackPanel x:Name="BackgroundControls" DockPanel.Dock="Right" Orientation="Horizontal"
-                                            VerticalAlignment="Top" TextElement.Foreground="{DynamicResource NightMuted}"
-                                            Visibility="{Binding ShowBackgroundControls, Converter={StaticResource VisibleWhenTrue}}">
-                                    <Slider x:Name="BackgroundSlider" Minimum="0" Maximum="1" TickFrequency="0.05" SmallChange="0.05"
-                                            LargeChange="0.1" IsSnapToTickEnabled="True" Width="56" Height="18"
-                                            VerticalAlignment="Top" Margin="4,0,0,0" Focusable="False"
-                                            AutoToolTipPlacement="BottomRight" AutoToolTipPrecision="2"
-                                            Value="{Binding BackgroundOpacity, Mode=TwoWay}"
-                                            ToolTip="{Binding BackgroundOpacityToolTip}" />
-                                </StackPanel>
-                                <Button x:Name="WorkspaceButton" DockPanel.Dock="Right" Style="{StaticResource HeaderButton}"
-                                        Content="Move to" ToolTip="Move this panel to another workspace"
-                                        views:ContextMenuOnClick.IsEnabled="True"
-                                        Visibility="{Binding ShowWorkspaceButton, Converter={StaticResource VisibleWhenTrue}}">
-                                    <Button.ContextMenu>
-                                        <ContextMenu x:Name="WorkspaceMenu" ItemsSource="{Binding WorkspaceOptions}">
-                                            <ContextMenu.ItemContainerStyle>
-                                                <Style TargetType="MenuItem">
-                                                    <Setter Property="Header" Value="{Binding Name}" />
-                                                    <Setter Property="IsEnabled" Value="{Binding IsEnabled}" />
-                                                    <Setter Property="Command"
-                                                            Value="{Binding DataContext.MoveToWorkspaceCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
-                                                    <Setter Property="CommandParameter" Value="{Binding}" />
-                                                </Style>
-                                            </ContextMenu.ItemContainerStyle>
-                                        </ContextMenu>
-                                    </Button.ContextMenu>
-                                </Button>
-                                <TextBlock x:Name="MoveHint" DockPanel.Dock="Right" Text="&#x2725;" FontSize="10" Foreground="Gray"
-                                           Margin="4,0,0,0" HorizontalAlignment="Right"
-                                           ToolTip="Unlocked: use the boxed header grip to move, drag edges to resize. Lock with Ctrl+Shift+L."
-                                           Visibility="{Binding ShowMoveHint, Converter={StaticResource VisibleWhenTrue}}" />
-                                <views:WikiLabel x:Name="TitleLabel" Subject="{Binding TitleMob}" Kind="Mob" IconSize="32">
+                                <views:WikiLabel x:Name="TitleLabel" Subject="{Binding TitleMob}" Kind="Mob" IconSize="20">
                                     <StackPanel x:Name="TitleStack">
                                         <TextBlock x:Name="TitleText" Text="{Binding Title}" FontWeight="Bold" TextTrimming="CharacterEllipsis"
                                                    HorizontalAlignment="Left" Background="Transparent" Foreground="{DynamicResource Pumpkin}"
@@ -288,7 +296,7 @@
                                 </views:WikiLabel>
                             </DockPanel>
                         </Border>
-                        <ContentControl x:Name="Toolbar" DockPanel.Dock="Top" Focusable="False" Margin="0,4,0,6"
+                        <ContentControl x:Name="Toolbar" DockPanel.Dock="Top" Focusable="False" Margin="0,2,0,3"
                                         Content="{Binding}" ContentTemplateSelector="{StaticResource OverlayToolbarSelector}" />
                         <ContentControl x:Name="BodyHost" Focusable="False" HorizontalContentAlignment="Stretch" Margin="0,0,0,4"
                                         VerticalContentAlignment="Stretch"

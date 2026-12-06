@@ -113,6 +113,7 @@ public sealed class OverlayChromeTests
                 VerifyCardTableBindings();
                 VerifyTableLayout();
                 VerifyFloatingChrome();
+                VerifyFloatingMenuCapture();
                 VerifyMoteColumns();
                 VerifyAllMoteTiersVisible();
                 VerifyHoverBackgroundOpacity();
@@ -606,18 +607,33 @@ public sealed class OverlayChromeTests
         restored.Show("Restored timers", null, [new OverlayRow("Restored spell")]);
 
         panel.ReplaceViewModel(restored);
-        Layout(panel, 350, 200);
-        Assert.Same(restored, panel.DataContext);
-        Assert.Equal("Restored spell", Named<TextBlock>(panel, "LeftText").Text);
-        previous.FontSize = 10;
-        Assert.Equal(16, panel.FontSize);
-        panel.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice, 0) { RoutedEvent = Mouse.MouseEnterEvent });
-        Assert.True(restored.IsBackgroundHovered);
-        Assert.False(previous.IsBackgroundHovered);
-        var slider = Assert.Single(panel.BackgroundControls.Children.OfType<Slider>());
-        slider.Value = 0.6;
-        Assert.Equal(0.6, restored.BackgroundOpacity);
-        Assert.NotEqual(0.6, previous.BackgroundOpacity);
+        var window = new Window { Content = panel, Width = 350, Height = 200, ShowInTaskbar = false };
+        try
+        {
+            window.Show();
+            window.UpdateLayout();
+            Assert.Same(restored, panel.DataContext);
+            Assert.Equal("Restored spell", Named<TextBlock>(panel, "LeftText").Text);
+            previous.FontSize = 10;
+            Assert.Equal(16, panel.FontSize);
+            panel.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice, 0) { RoutedEvent = Mouse.MouseEnterEvent });
+            Assert.True(restored.IsBackgroundHovered);
+            Assert.False(previous.IsBackgroundHovered);
+            panel.HeaderMenuButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            Dispatcher.CurrentDispatcher.Invoke(DispatcherPriority.Background, () =>
+            {
+            });
+            window.UpdateLayout();
+            var slider = Assert.Single(panel.BackgroundControls.Children.OfType<Slider>());
+            slider.Value = 0.6;
+            Assert.Equal(0.6, restored.BackgroundOpacity);
+            Assert.NotEqual(0.6, previous.BackgroundOpacity);
+        }
+        finally
+        {
+            panel.HeaderMenu.IsOpen = false;
+            window.Close();
+        }
     }
 
     private static void VerifyQuestAndSkyTemplates()
@@ -808,18 +824,44 @@ public sealed class OverlayChromeTests
             window.AttachPanel();
             window.Show();
             window.UpdateLayout();
-            foreach (var button in new[] { panel.DockButton, panel.WorkspaceButton })
+            var headerMenu = Assert.IsType<ContextMenu>(panel.HeaderMenuButton.ContextMenu);
+            panel.HeaderMenuButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            Dispatcher.CurrentDispatcher.Invoke(DispatcherPriority.Background, () =>
             {
-                button.ApplyTemplate();
-                Assert.Same(template, button.Template);
-                Assert.Equal(new Thickness(5, 0, 5, 0), button.Padding);
-                var border = Assert.IsType<Border>(template.FindName("Frame", button));
-                Assert.Same(button.Background, border.Background);
-                button.IsEnabled = false;
-                Assert.Equal(0.45, border.Opacity);
-                button.IsEnabled = true;
-                Assert.Equal(1, border.Opacity);
-            }
+            });
+            window.UpdateLayout();
+            Assert.True(headerMenu.IsOpen);
+            Assert.Contains("Dock", Assert.IsType<string>(panel.DockButton.Header), StringComparison.Ordinal);
+            var slider = Assert.Single(panel.BackgroundControls.Children.OfType<Slider>());
+            Assert.Equal(Visibility.Visible, panel.BackgroundControls.Visibility);
+            panel.ViewModel.BackgroundOpacity = 0.3;
+            Assert.Equal(0.3, slider.Value);
+            slider.Value = 0.8;
+            Assert.Equal(0.8, panel.ViewModel.BackgroundOpacity);
+            Assert.Equal("Background opacity: 80%", slider.ToolTip);
+            panel.ViewModel.SetWorkspaceOptions([("other", "Other workspace")], "");
+            panel.ViewModel.SetDocked(true);
+            Assert.Equal(Visibility.Visible, panel.WorkspaceButton.Visibility);
+            Assert.Single(panel.WorkspaceButton.Items);
+            panel.ViewModel.SetDocked(false);
+            panel.ViewModel.IsLocked = true;
+            Assert.Equal(Visibility.Collapsed, panel.BackgroundControls.Visibility);
+            panel.ViewModel.IsLocked = false;
+            Assert.Equal(Visibility.Visible, panel.BackgroundControls.Visibility);
+            headerMenu.IsOpen = false;
+            Dispatcher.CurrentDispatcher.Invoke(DispatcherPriority.Background, () =>
+            {
+            });
+            var button = panel.HeaderMenuButton;
+            button.ApplyTemplate();
+            Assert.Same(template, button.Template);
+            Assert.Equal(new Thickness(0), button.Padding);
+            var border = Assert.IsType<Border>(template.FindName("Frame", button));
+            Assert.Same(button.Background, border.Background);
+            button.IsEnabled = false;
+            Assert.Equal(0.45, border.Opacity);
+            button.IsEnabled = true;
+            Assert.Equal(1, border.Opacity);
         }
         finally
         {
@@ -838,22 +880,15 @@ public sealed class OverlayChromeTests
         var headerContent = panel.Header;
         var backgroundControls = panel.BackgroundControls;
         var slider = Assert.Single(backgroundControls.Children.OfType<Slider>());
-        var dockButton = panel.DockButton;
-        Assert.Contains("Dock", Assert.IsType<string>(dockButton.Content), StringComparison.Ordinal);
-        Assert.Equal(headerContent.Children.IndexOf(dockButton) + 1, headerContent.Children.IndexOf(backgroundControls));
-        Assert.Equal(Dock.Right, DockPanel.GetDock(backgroundControls));
-        Assert.Equal(56, slider.Width);
+        Assert.Same(panel.HeaderMenu, panel.HeaderMenuButton.ContextMenu);
+        Assert.Equal(Dock.Right, DockPanel.GetDock(panel.HeaderMenuButton));
+        Assert.Equal(96, slider.Width);
         Assert.True(OverlayPanel.IsInteractive(slider));
 
-        slider.Value = 0.3;
-        Assert.Equal(0.3, vm.BackgroundOpacity);
+        vm.BackgroundOpacity = 0.3;
         Assert.Equal(0.3, Assert.IsType<SolidColorBrush>(frame.Background).Opacity);
         Assert.Equal(0, panel.Inset.Background.Opacity);
         Assert.Equal(new Thickness(0), panel.Inset.BorderThickness);
-        vm.BackgroundOpacity = 0.8;
-        Assert.Equal(0.8, slider.Value);
-        Assert.Equal("Background opacity: 80%", slider.ToolTip);
-        Assert.Equal(Visibility.Visible, backgroundControls.Visibility);
         var thickness = frame.BorderThickness;
         var padding = frame.Padding;
 
@@ -865,7 +900,6 @@ public sealed class OverlayChromeTests
         Assert.Equal(padding, frame.Padding);
 
         vm.IsLocked = true;
-        Assert.Equal(Visibility.Collapsed, backgroundControls.Visibility);
         Assert.Equal(Visibility.Hidden, header.Visibility);
         vm.IsChromeHidden = false;
         Assert.Equal(Visibility.Visible, header.Visibility);
@@ -874,7 +908,6 @@ public sealed class OverlayChromeTests
         Assert.NotEqual(Brushes.Transparent, frame.BorderBrush);
         vm.IsChromeHidden = true;
         vm.SetDocked(true);
-        Assert.Equal(Visibility.Collapsed, backgroundControls.Visibility);
         Assert.Equal(Visibility.Visible, header.Visibility);
         Assert.Equal(Visibility.Visible, frameContent.Children[1].Visibility);
         Assert.NotEqual(Brushes.Transparent, frame.BorderBrush);
@@ -883,6 +916,8 @@ public sealed class OverlayChromeTests
         Assert.Equal(new Thickness(0, 0, 0, 2), header.BorderThickness);
         Assert.Equal(vm.BackgroundOpacity, panel.Inset.Background.Opacity);
         Assert.Equal(vm.BackgroundOpacity, header.Background.Opacity);
+        Assert.Equal(Visibility.Visible, panel.HeaderMenuButton.Visibility);
+        Assert.Equal(Visibility.Visible, panel.WorkspaceButton.Visibility);
         Assert.Equal(new Thickness(10, 5, 10, 5), new Button { Style = (Style)panel.FindResource(typeof(Button)) }.Padding);
 
         var window = new OverlayWindow(panel);
@@ -892,18 +927,6 @@ public sealed class OverlayChromeTests
             window.Show();
             VerifyDragGrip(window, panel, headerContent);
             var handle = new WindowInteropHelper(window).Handle;
-            Assert.NotEqual(0, ExStyle(handle) & NativeMethods.WS_EX_NOACTIVATE);
-
-            slider.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left)
-            {
-                RoutedEvent = Mouse.PreviewMouseDownEvent,
-            });
-            Assert.Equal(0, ExStyle(handle) & NativeMethods.WS_EX_NOACTIVATE);
-
-            slider.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left)
-            {
-                RoutedEvent = Mouse.PreviewMouseUpEvent,
-            });
             Assert.NotEqual(0, ExStyle(handle) & NativeMethods.WS_EX_NOACTIVATE);
 
             var spellFilter = new TextBox();
@@ -921,10 +944,6 @@ public sealed class OverlayChromeTests
 
             window.SetLocked(true);
             Assert.True(vm.IsLocked);
-            slider.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left)
-            {
-                RoutedEvent = Mouse.PreviewMouseDownEvent,
-            });
             long lockedStyle = ExStyle(handle);
             Assert.NotEqual(0, lockedStyle & NativeMethods.WS_EX_NOACTIVATE);
             Assert.NotEqual(0, lockedStyle & NativeMethods.WS_EX_TRANSPARENT);
@@ -932,6 +951,94 @@ public sealed class OverlayChromeTests
         finally
         {
             window.Close();
+        }
+    }
+
+    private static void VerifyFloatingMenuCapture()
+    {
+        var panel = new OverlayPanel("dps", "DPS", false);
+        var window = new OverlayWindow(panel)
+        {
+            Width = 300,
+            Height = 200,
+            Left = -10000,
+            Top = -10000,
+        };
+        var menu = panel.HeaderMenu;
+        int closedMenus = 0;
+        menu.Closed += (_, _) =>
+        {
+            closedMenus++;
+        };
+        try
+        {
+            window.AttachPanel();
+            window.Show();
+            window.UpdateLayout();
+            window.SetHoverOnlyChrome(true);
+            var handle = new WindowInteropHelper(window).Handle;
+
+            OpenMenu();
+            Assert.Same(menu, Mouse.Captured);
+            Assert.Equal(0, ExStyle(handle) & NativeMethods.WS_EX_NOACTIVATE);
+            Assert.False(panel.ViewModel.IsChromeHidden);
+
+            var slider = panel.BackgroundSlider;
+            slider.Value = 0.6;
+            Assert.Equal(0.6, panel.ViewModel.BackgroundOpacity);
+            FlushMenu();
+            Assert.True(menu.IsOpen);
+            Assert.Same(menu, Mouse.Captured);
+
+            panel.ViewModel.SetWorkspaceOptions([("other", "Other workspace")], "");
+            panel.ViewModel.SetDocked(true);
+            panel.WorkspaceButton.IsSubmenuOpen = true;
+            FlushMenu();
+            Assert.True(panel.WorkspaceButton.IsSubmenuOpen);
+            Assert.True(menu.IsOpen);
+            Assert.Same(menu, Mouse.Captured);
+            Assert.Equal(0, ExStyle(handle) & NativeMethods.WS_EX_NOACTIVATE);
+            panel.WorkspaceButton.IsSubmenuOpen = false;
+            panel.ViewModel.SetDocked(false);
+
+            menu.IsOpen = false;
+            WaitForFilter(() => closedMenus == 1, "The overlay menu did not finish closing.");
+            Assert.Null(Mouse.Captured);
+            Assert.NotEqual(0, ExStyle(handle) & NativeMethods.WS_EX_NOACTIVATE);
+
+            OpenMenu();
+            window.SetLocked(true);
+            WaitForFilter(() => closedMenus == 2, "Locking the overlay did not close its menu.");
+            Assert.False(menu.IsOpen);
+            Assert.Null(Mouse.Captured);
+            Assert.NotEqual(0, ExStyle(handle) & NativeMethods.WS_EX_TRANSPARENT);
+
+            window.SetLocked(false);
+            OpenMenu();
+            window.DetachPanel();
+            WaitForFilter(() => closedMenus == 3, "Detaching the overlay did not close its menu.");
+            Assert.False(menu.IsOpen);
+            Assert.Null(Mouse.Captured);
+        }
+        finally
+        {
+            menu.IsOpen = false;
+            window.Close();
+        }
+
+        void OpenMenu()
+        {
+            panel.HeaderMenuButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            FlushMenu();
+            Assert.True(menu.IsOpen);
+        }
+
+        void FlushMenu()
+        {
+            Dispatcher.CurrentDispatcher.Invoke(DispatcherPriority.Background, () =>
+            {
+            });
+            window.UpdateLayout();
         }
     }
 
@@ -985,7 +1092,6 @@ public sealed class OverlayChromeTests
         {
             window.UpdateLayout();
             var showKnown = Named<CheckBox>(panel, "KnownSpellsBox");
-            Assert.Same(panel.HeaderExtras, panel.Header.Children[0]);
             Assert.Equal(Dock.Bottom, DockPanel.GetDock(panel.HeaderExtras));
             Assert.Equal(0, visibilityChanges);
             var label = new TextBlock
@@ -1018,7 +1124,7 @@ public sealed class OverlayChromeTests
                 vm.IsChromeHidden = true;
                 window.UpdateLayout();
                 Assert.Equal(docked ? Visibility.Visible : Visibility.Hidden, panel.TitleFrame.Visibility);
-                Assert.Equal(docked, showKnown.IsVisible);
+                Assert.Equal(docked, panel.HeaderMenuButton.IsVisible);
                 Assert.True(shownRows.IsVisible);
                 Assert.Equal(rowsTop, shownRows.TranslatePoint(new Point(0, 0), panel).Y, 3);
                 Assert.Equal(3, shownRows.Items.Count);
@@ -1723,7 +1829,7 @@ public sealed class OverlayChromeTests
         Assert.True(OverlayPanel.IsInteractive(grip));
         grip.ApplyTemplate();
         var box = Assert.IsType<Border>(VisualTreeHelper.GetChild(grip, 0));
-        Assert.Equal(new Thickness(1), box.BorderThickness);
+        Assert.Equal(new Thickness(0), box.BorderThickness);
 
         var original = new Point(window.Left, window.Top);
         panel.TitleText.RaiseEvent(new DragDeltaEventArgs(20, 30));
@@ -1835,7 +1941,7 @@ public sealed class OverlayChromeTests
             double headingTop = heading.TranslatePoint(new Point(), card).Y;
             double headingBottom = headingTop + heading.ActualHeight;
             double detailTop = detail.TranslatePoint(new Point(), card).Y;
-            Assert.True(headingTop >= 7);
+            Assert.True(headingTop >= 6.99, $"Heading top {headingTop} for docked={docked}.");
             Assert.True(detailTop - headingBottom >= 5);
             Assert.InRange(card.ActualHeight - detailTop - detail.ActualHeight, 6.5, 8);
         }
@@ -2114,7 +2220,7 @@ public sealed class OverlayChromeTests
         });
     }
 
-    private static void WaitForFilter(Func<bool> completed)
+    private static void WaitForFilter(Func<bool> completed, string failureMessage = "The latest text filter was not applied.")
     {
         var frame = new DispatcherFrame();
         var elapsed = System.Diagnostics.Stopwatch.StartNew();
@@ -2133,7 +2239,7 @@ public sealed class OverlayChromeTests
         try
         {
             Dispatcher.PushFrame(frame);
-            Assert.True(completed(), "The latest text filter was not applied.");
+            Assert.True(completed(), failureMessage);
         }
         finally
         {

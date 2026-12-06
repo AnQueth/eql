@@ -235,6 +235,12 @@ public static class ContextMenuOnClick
         var button = (FrameworkElement)sender;
         if (button.ContextMenu is { } menu)
         {
+            if (Window.GetWindow(button) is OverlayWindow window &&
+                ReferenceEquals(menu, window.Panel.HeaderMenu) &&
+                !window.BeginHeaderMenuInteraction())
+            {
+                return;
+            }
             menu.PlacementTarget = button;
             menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
             menu.IsOpen = true;

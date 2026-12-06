@@ -23,7 +23,8 @@ directory together.
 2. Select your Logs folder if automatic discovery does not find it.
    Change it later under **General > Log file**.
 3. Under **General > Overlays**, enable the panels you want.
-4. Use **Pop out** to float a panel; **Dock** returns it to a workspace.
+4. Open a panel's **⋮** header menu to dock or pop it out. For a docked panel,
+   choose **Move to workspace** in that menu to change its workspace.
 5. Press **Ctrl+Shift+L** to unlock floating panels for moving, resizing, and
    interaction. Lock them again to pass clicks through to the game.
 6. Enter `/outputfile inventory` to populate inventory tools. Repeat after
@@ -39,10 +40,14 @@ The app reads the selected log's history, then follows new entries.
   EverQuest is active** to arrange them without the game.
 - Drag a panel's header grip to move it and its resize grip to change its size.
   **Auto-arrange** controls whether neighboring docked panels move.
+- In an overlay's **⋮** header menu, adjust the background opacity of an unlocked
+  floating panel or choose where a docked panel lives. The menu captures the mouse
+  while open, including when adjusting opacity or choosing a workspace. Close it to
+  restore normal overlay input.
 - Use **+** to add workspaces; right-click a tab to rename or delete it.
-  **Move to** sends a docked panel to another workspace.
-- **Appearance** controls themes and custom palettes. Per-panel font, opacity,
-  and lock settings are under **General > Overlays**.
+- **Appearance** controls themes and custom palettes. Per-panel font and lock
+  settings are under **General > Overlays**; background opacity is also available
+  from an unlocked floating panel's **⋮** menu.
 - **General > Display size** scales app text, images, and controls from 50% to
   200%. It combines with each panel's text size without changing saved panel
   positions; resize panels or widen the settings pane if contents need more room.

@@ -1,7 +1,36 @@
 <FlowDocument xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-              Tag="1.0.53" FontFamily="Segoe UI" FontSize="14" PagePadding="24"
+              Tag="1.0.54" FontFamily="Segoe UI" FontSize="14" PagePadding="24"
               TextAlignment="Left" Foreground="{DynamicResource NightText}"
               Background="{DynamicResource NightBackground}">
+    <Paragraph FontSize="26" FontWeight="Bold" Foreground="{DynamicResource Pumpkin}" Margin="0,0,0,6">
+        What's New in 1.0.54
+    </Paragraph>
+    <Paragraph Foreground="{DynamicResource NightMuted}" Margin="0,0,0,6">
+        Released December 6, 2026 at 4:13 PM CT.
+    </Paragraph>
+    <Section>
+        <Paragraph FontSize="19" FontWeight="Bold" Foreground="{DynamicResource Pumpkin}">
+            Make room in every overlay
+        </Paragraph>
+        <Paragraph>
+            Floating and docked overlays now use a slimmer title bar and smaller move
+            grip, leaving more room for panel content. In Spell Timers, the Known spells
+            toggle and filter take less space too.
+        </Paragraph>
+    </Section>
+    <Section>
+        <Paragraph FontSize="19" FontWeight="Bold" Foreground="{DynamicResource Pumpkin}">
+            Find overlay controls in the options menu
+        </Paragraph>
+        <Paragraph>
+            Click the vertical-dots button in an overlay header to dock or pop out a
+            panel, move a docked panel to another workspace, or adjust the background
+            opacity of an unlocked floating panel. The mouse stays with the menu while
+            it is open, including while using its opacity slider or workspace submenu;
+            close the menu to return to normal click-through behavior. Locked floating
+            overlays remain click-through and hide the options button.
+        </Paragraph>
+    </Section>
     <Paragraph FontSize="26" FontWeight="Bold" Foreground="{DynamicResource Pumpkin}" Margin="0,0,0,6">
         What's New in 1.0.53
     </Paragraph>

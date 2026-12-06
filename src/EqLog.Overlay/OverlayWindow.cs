@@ -19,6 +19,7 @@ public sealed class OverlayWindow : Window
     private bool _sliderInteraction;
     private bool _textInteraction;
     private bool _dragInteraction;
+    private bool _menuInteraction;
 
     /// <summary>Hides the floating overlay window from accessibility tools; see <see cref="Views.HiddenAutomationPeer"/>.</summary>
     protected override System.Windows.Automation.Peers.AutomationPeer OnCreateAutomationPeer()
@@ -75,6 +76,34 @@ public sealed class OverlayWindow : Window
             _dragInteraction = false;
             ApplyExStyle();
         };
+        panel.HeaderMenuButton.ContextMenuOpening += (_, e) =>
+        {
+            if (Content == Panel && !BeginHeaderMenuInteraction())
+            {
+                e.Handled = true;
+            }
+        };
+        panel.HeaderMenu.Opened += (_, _) =>
+        {
+            if (Content != Panel)
+            {
+                return;
+            }
+            if (!BeginHeaderMenuInteraction())
+            {
+                panel.HeaderMenu.IsOpen = false;
+            }
+        };
+        panel.HeaderMenu.Closed += (_, _) =>
+        {
+            if (!_menuInteraction)
+            {
+                return;
+            }
+            _menuInteraction = false;
+            ApplyExStyle();
+            UpdateChrome();
+        };
 
         SourceInitialized += (_, _) => ApplyExStyle();
         PreviewMouseDown += (_, e) =>
@@ -117,6 +146,7 @@ public sealed class OverlayWindow : Window
         }), true);
         Deactivated += (_, _) =>
         {
+            CloseMenu();
             EndSliderInteraction();
             EndTextInteraction();
             if (Content == Panel)
@@ -126,6 +156,7 @@ public sealed class OverlayWindow : Window
         };
         MouseEnter += (_, _) => UpdateChrome();
         MouseLeave += (_, _) => UpdateChrome();
+        Closed += (_, _) => CloseMenu();
         SetLocked(false);
     }
 
@@ -146,6 +177,7 @@ public sealed class OverlayWindow : Window
 
     public void DetachPanel()
     {
+        CloseMenu();
         Content = null;
     }
 
@@ -175,7 +207,7 @@ public sealed class OverlayWindow : Window
             throw new System.ComponentModel.Win32Exception(System.Runtime.InteropServices.Marshal.GetLastWin32Error());
         }
         var position = PointFromScreen(new Point(cursor.X, cursor.Y));
-        bool hovered = new Rect(0, 0, ActualWidth, ActualHeight).Contains(position);
+        bool hovered = _menuInteraction || new Rect(0, 0, ActualWidth, ActualHeight).Contains(position);
         Panel.ViewModel.IsBackgroundHovered = hovered;
         Panel.ViewModel.IsChromeHidden = _hoverOnlyChrome && !hovered;
     }
@@ -185,6 +217,7 @@ public sealed class OverlayWindow : Window
         _locked = locked;
         if (locked)
         {
+            CloseMenu();
             Panel.DragHandle.CancelDrag();
             _dragInteraction = false;
             EndSliderInteraction();
@@ -193,6 +226,31 @@ public sealed class OverlayWindow : Window
         Panel.ViewModel.IsLocked = locked;
         WindowChrome.GetWindowChrome(this).ResizeBorderThickness = new Thickness(locked ? 0 : 6);
         ApplyExStyle();
+    }
+
+    internal bool BeginHeaderMenuInteraction()
+    {
+        if (_locked || Content != Panel)
+        {
+            return false;
+        }
+        if (!_menuInteraction)
+        {
+            // Activate before opening the popup so WPF's subtree capture is not interrupted.
+            _menuInteraction = true;
+            ApplyExStyle();
+            Activate();
+            UpdateChrome();
+        }
+        return true;
+    }
+
+    private void CloseMenu()
+    {
+        if (_menuInteraction)
+        {
+            Panel.HeaderMenu.IsOpen = false;
+        }
     }
 
     private void EndSliderInteraction()
@@ -238,7 +296,8 @@ public sealed class OverlayWindow : Window
         }
 
         int always = NativeMethods.WS_EX_TOOLWINDOW | NativeMethods.WS_EX_LAYERED;
-        bool typing = Panel.Key is "npcs" or "inventory" or "moteplan" or "leveling" || _sliderInteraction || _textInteraction || _dragInteraction;
+        bool typing = Panel.Key is "npcs" or "inventory" or "moteplan" or "leveling" ||
+            _sliderInteraction || _textInteraction || _dragInteraction || _menuInteraction;
         if (_locked || !typing)
         {
             always |= NativeMethods.WS_EX_NOACTIVATE;
