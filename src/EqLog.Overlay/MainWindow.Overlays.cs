@@ -38,6 +38,14 @@ public partial class MainWindow
                 _settings.DpsExpandedView = expanded;
                 SaveSettingsInBackground();
             }),
+            "spellhistory" => new SpellDamageHistoryOverlayViewModel(def, actions,
+                LogSessionComposition.CreateDamageHistory(),
+                () => _currentFile is { } path && _characterName is { } character ? (path, character) : null,
+                Dispatcher, _settings.SpellDamageEffects, preferences =>
+                {
+                    _settings.SpellDamageEffects = new(preferences, StringComparer.OrdinalIgnoreCase);
+                    SaveSettingsInBackground();
+                }),
             "spawns" => new SpawnsOverlayViewModel(def, actions, source, change =>
             {
                 _session.SetSpawnTracked(change.Zone, change.Mob, change.Tracked);

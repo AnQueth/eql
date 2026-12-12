@@ -296,7 +296,7 @@ public sealed class OverlayWindow : Window
         }
 
         int always = NativeMethods.WS_EX_TOOLWINDOW | NativeMethods.WS_EX_LAYERED;
-        bool typing = Panel.Key is "npcs" or "inventory" or "moteplan" or "leveling" ||
+        bool typing = Panel.Key is "npcs" or "inventory" or "moteplan" or "leveling" or "spellhistory" ||
             _sliderInteraction || _textInteraction || _dragInteraction || _menuInteraction;
         if (_locked || !typing)
         {

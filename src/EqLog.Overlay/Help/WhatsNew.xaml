@@ -1,7 +1,47 @@
 <FlowDocument xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-              Tag="1.0.54" FontFamily="Segoe UI" FontSize="14" PagePadding="24"
+              Tag="1.0.55" FontFamily="Segoe UI" FontSize="14" PagePadding="24"
               TextAlignment="Left" Foreground="{DynamicResource NightText}"
               Background="{DynamicResource NightBackground}">
+    <Paragraph FontSize="26" FontWeight="Bold" Foreground="{DynamicResource Pumpkin}" Margin="0,0,0,6">
+        What's New in 1.0.55
+    </Paragraph>
+    <Paragraph Foreground="{DynamicResource NightMuted}" Margin="0,0,0,6">
+        Released December 12, 2026 at 1:13 PM CT.
+    </Paragraph>
+    <Section>
+        <Paragraph FontSize="19" FontWeight="Bold" Foreground="{DynamicResource Pumpkin}">
+            Explore your spell damage history
+        </Paragraph>
+        <Paragraph>
+            Enable Spell Damage History in Settings &gt; General &gt; Overlays, then
+            select a log and an ability. The Line graph shows your individual hits
+            and damage-over-time ticks, with separate normal and critical-hit lines
+            and non-critical mean and P95 reference lines. Use Past hours to focus
+            on a window ending at the latest log timestamp, or Show all for the full
+            log. Click two points on the graph or enter From and To times to save A
+            and B ranges; Compare ranges shows their statistics side by side. Use
+            Refresh log to include newly appended events.
+        </Paragraph>
+        <Paragraph>
+            Statistics exclude critical hits, but the graph, event grids and total
+            damage retain them. P95 uses nearest rank and can be unstable for small
+            samples. Damage from pets and other players is not included.
+        </Paragraph>
+    </Section>
+    <Section>
+        <Paragraph FontSize="19" FontWeight="Bold" Foreground="{DynamicResource Pumpkin}">
+            Compare song and effect conditions
+        </Paragraph>
+        <Paragraph>
+            In Spell Damage History, open Rizlona comparison to compare hits with
+            and without Rizlona's Embers, including a breakdown by mob. The Effect
+            combinations tab lets you select up to five observed effects and set
+            their active windows to compare matched conditions. Choices are saved
+            for next time. These classifications use log messages and configured
+            windows, not proof of actual buff duration or the cause of damage changes;
+            missing or ambiguous evidence can remain Unknown.
+        </Paragraph>
+    </Section>
     <Paragraph FontSize="26" FontWeight="Bold" Foreground="{DynamicResource Pumpkin}" Margin="0,0,0,6">
         What's New in 1.0.54
     </Paragraph>

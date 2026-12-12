@@ -58,7 +58,7 @@ The app reads the selected log's history, then follows new entries.
 
 | Purpose | Panels |
 |---|---|
-| Combat | DPS and ability graphs, Damage Taken, Healing, Spell Casting |
+| Combat | DPS and ability graphs, Spell Damage History, Damage Taken, Healing, Spell Casting |
 | Timers | Spell Timers, Spawn Timers |
 | Session | Session statistics, Loot, Forage, Chat |
 | NPCs | Mob info from live `/consider`, searchable NPC compendium and encounters |
@@ -76,6 +76,111 @@ does not prove you do not own one.
 **Timers:** configure tracked spells and mobs in **Spell durations** and
 **Spawn timers**. Duration priority is **Override > Learned > Wiki**.
 Countdowns are estimates; unlogged events cannot update them.
+
+**Spell Damage History:** enable this panel under **General > Overlays**. It reads
+your character's outgoing damage from the full currently selected log, not just
+recent fights. Filter the ability names, then select an exact spell or ability.
+Before selecting ranges, use **Past [X] hours** to narrow the graph (for example
+`0.5`, `6`, or `24`). This window ends at the latest timestamp in the log, not
+the current clock time, so it also works with old logs. Leave hours blank or
+click **Show all** to view the full history. Changing this window does not change
+saved A/B ranges, even when they are outside the visible graph.
+**Line graph** plots each hit or DoT tick
+separately, including multiple events at the same timestamp; it does not bucket,
+sum, or average them. Normal and critical hits have separate lines; the horizontal
+mean and P95 lines summarize non-critical hits in the visible graph window, not
+the selected A/B range. The X axis shows date/time ticks. Click the graph once to
+mark **FROM**, then again to mark **TO** and save the active range
+(either direction works). **Select A** / **Select B** highlight which range you
+are editing; the prompt changes from **click FROM** to **click TO** after the
+first click. Completing A saves it automatically and prompts you to select B.
+Saved A/B ranges are labeled on the graph. **Cancel** abandons an unfinished
+selection; changing the viewing window or target also resets the pending click.
+You can instead type **A/B From** and **A/B To** as `yyyy-MM-dd HH:mm:ss`
+(inclusive, game-log local time), then use **Apply A/B** to save them.
+Blank time fields use the graph viewing limits. Filters stay on one
+horizontal row; scroll it sideways in a narrow panel. Hover a point for details.
+**Data (last selection)** shows the selected range's individual events with their
+time and damage (or the overview before a range is selected); selecting a range
+does not zoom the graph away from the viewing window.
+Use **Refresh log** to include newly appended entries.
+The summary shows **mean**, **median**, and **P95 damage per hit/tick**, plus hit
+count and total damage, rather than using a maximum hit to compare ranges.
+**Compare ranges** shows saved A/B statistics side by side
+with percentage changes `(B - A) / A`. **Clear A** removes the baseline.
+Changing abilities, changing logs, or refreshing the log clears both ranges.
+P95 uses nearest rank and is not a confidence interval; with fewer than 20 hits
+it equals the highest observed hit. Empty ranges have no per-hit statistics.
+A percentage change from zero to a nonzero value is shown as `n/a`.
+All comparison statistics (mean, median, P95, sample counts, and percentage
+changes) **exclude critical hits**, including A/B and per-mob Rizlona comparisons.
+The **Critical hits excluded** rows show the excluded counts for each group.
+Critical hits remain visible in the graph and hit grids, with their modifiers;
+the raw total damage still includes them. A critical-only group has no per-hit
+statistics (`n/a`), not a misleading zero. Comparisons include non-critical DoT ticks; they do not
+normalize by time, target, or combat conditions or establish statistical significance.
+Pets' and other players' damage are excluded. History is read-only and is not
+limited by session resets or the DPS panel's recent-fight limit.
+
+**Rizlona comparison:** select **Sunstrike X** (or another ability), then open
+**Rizlona comparison**. It automatically compares hit count, mean, median, and
+P95 **with** and **without Rizlona's Embers**, showing `(with - without) / without`.
+**Per-mob comparisons** splits these statistics by the target's mob name, so
+each percentage compares with-song and without-song hits against the **same mob**.
+Names match case-insensitively; different spawns with the same name are combined.
+Mobs with hits in only one condition still appear, with `n/a` for unavailable
+per-hit comparisons. The separate **All mobs combined** summary is pooled and is
+not mob-matched.
+By default it analyzes the graph's **Past hours** window; check **Use last selected
+range instead of graph window** to analyze only your last completed A/B selection.
+The table below lists every hit and its **Active**, **Inactive**, or **Unknown**
+song state; sort the **Rizlona** column to group them. The ordinary data grid and
+graph tooltips also show the per-hit state.
+Each damage event is **Active / with song** only when
+`"Rizlona's embers pulse through your body."` was logged in the preceding
+**6 seconds, inclusive**. No qualifying pulse means **Inactive / without song**,
+including before the first pulse and after a gap, even if no fade was logged.
+`"The embers fade away."`, zoning, login, death, and logging restarts clear the
+last pulse. Casting, memorizing, forgetting, and generic song-ending messages
+are not pulses. Same-second changes follow log-line order.
+**Unknown** is reserved for reports without song annotations; these hits remain
+separate and excluded from the with/without comparison.
+This six-second rule is a log-based classification, not a controlled measurement
+of the song's bonus; targets, builds, and other buffs can still change non-critical damage.
+
+**Effect combinations:** select up to **five received effects** found in the log,
+then enter a separate **active window in seconds** for each. These are effects on
+your character, not additional damage spells. Names and exact received/fade messages
+come from the local client's `spells_us.txt` and `spells_us_str.txt` above the `Logs`
+folder; effects without a duration are not offered. Missing client files are
+reported in the tab. Only uniquely identifiable received effects are offered;
+shared messages alone do not prove which ability or rank occurred. Filter the list
+by name without deselecting effects; hover a name to see its activation message.
+Rizlona retains its fixed six-second rule. For other effects, a uniquely identified
+activation within your configured lookback means **Active** (inclusive); an expired
+window or unique fade means **Inactive**. Blank seconds, missing activation evidence,
+and shared/ambiguous messages mean **Unknown**, not confirmed absence. Zoning, login,
+death, and logging restarts clear prior evidence. Same-second events follow log order.
+The comparison and individual-hit tables each add one column per selected effect.
+Comparison rows group by **mob name plus the complete combination of effect states**,
+showing non-critical mean, median, P95, sample count, and excluded crit count.
+Unknown combinations remain separate. Raw hits retain critical hits. Use **Past hours**
+or **Use last selected range** to set the analysis scope without changing saved A/B.
+**Matched effect on/off** automatically pairs rows for the same mob with all other
+selected effect states held constant. It shows mean damage with/without the varied
+effect, the absolute and percentage differences, sample sizes, and excluded crits.
+Unknown states are excluded from matched comparisons, but remain in the full
+combination grid. One-sided or critical-only conditions show `n/a` for unavailable
+means/differences; a zero-to-nonzero percentage is also `n/a`. Only selected logged
+effects are controlled, not every combat condition. Each row flags missing or small
+non-critical samples (under 20 hits). Numeric columns sort numerically.
+Hover an effect cell in the hit grid for the activation/fade/reset message, timestamp,
+age at the hit, configured window, and classification reason.
+Choices and windows are saved across refreshes and application restarts. If client
+spell metadata is corrupt or unreadable, a warning is shown and logged; ordinary
+damage history and the built-in Rizlona classification remain available.
+These windows are user-configured classifications, not
+automatic measurements of buff duration or proof that an effect caused more damage.
 
 **NPCs:** `/consider` opens Mob info; use NPC compendium for saved history.
 Observed resistance rates are not exact resistance stats or proof of immunity.

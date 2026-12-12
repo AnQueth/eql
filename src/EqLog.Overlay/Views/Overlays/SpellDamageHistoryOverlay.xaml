@@ -1,0 +1,272 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:views="clr-namespace:EqLog.Overlay.Views"
+                    xmlns:vm="clr-namespace:EqLog.Overlay.ViewModels">
+    <DataTemplate x:Key="SpellDamageHistoryOverlayViewModel.Toolbar" DataType="{x:Type vm:SpellDamageHistoryOverlayViewModel}">
+        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"
+                      Focusable="False">
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="Find" VerticalAlignment="Center" Margin="0,0,6,0" />
+                <TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged, Delay=180}" Width="110"
+                         Margin="0,2,6,2" ToolTip="Filter spell and ability names"
+                         AutomationProperties.Name="Spell or ability name filter" />
+                <TextBlock Text="Ability" VerticalAlignment="Center" Margin="0,0,6,0" />
+                <ComboBox x:Name="HistoryAbility" ItemsSource="{Binding Abilities}" SelectedItem="{Binding SelectedAbility}"
+                          Width="180" Margin="0,2,6,2"
+                          ToolTip="Select one exact spell or ability" AutomationProperties.Name="Damage history ability" />
+                <TextBlock Text="Past" VerticalAlignment="Center" Margin="0,0,6,0" />
+                <TextBox x:Name="HistoryHours" Text="{Binding HoursText, UpdateSourceTrigger=PropertyChanged, Delay=250}"
+                         Width="50" Margin="0,2,6,2" AutomationProperties.Name="Graph past hours"
+                         ToolTip="Graph only: positive hours (for example 0.5, 6, 24), ending at the latest timestamp in the log. Blank shows all history. Saved A/B are unchanged." />
+                <TextBlock Text="hours" VerticalAlignment="Center" Margin="0,0,6,0" ToolTip="{Binding WindowStatus}" />
+                <Button Content="Show all" Command="{Binding AllTimeCommand}" Margin="0,2,6,2"
+                        ToolTip="Show the full log on the graph without changing saved A/B ranges." />
+                <TextBlock Text="{Binding FromLabel}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                <TextBox x:Name="HistoryStart" Text="{Binding FromText, UpdateSourceTrigger=PropertyChanged}"
+                         Width="165" Margin="0,2,6,2" AutomationProperties.Name="Damage history start time"
+                         ToolTip="yyyy-MM-dd HH:mm:ss (inclusive, game-log local time). Blank uses the graph's lower limit. Use Apply A/B to save typed times." />
+                <TextBlock Text="{Binding ToLabel}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                <TextBox x:Name="HistoryEnd" Text="{Binding ToText, UpdateSourceTrigger=PropertyChanged}"
+                         Width="165" Margin="0,2,6,2" AutomationProperties.Name="Damage history end time"
+                         ToolTip="yyyy-MM-dd HH:mm:ss (inclusive, game-log local time). Blank uses the graph's upper limit. Use Apply A/B to save typed times." />
+                <Button Content="{Binding ApplyRangeLabel}" Command="{Binding ApplyRangeCommand}" Margin="0,2,6,2"
+                        ToolTip="Save the typed From/To times for the active A/B range. Completing A automatically prompts for B." />
+                <Button Content="Refresh log" Command="{Binding RefreshCommand}" Margin="0,2,0,2"
+                        ToolTip="Read the full selected log again to include new damage events." />
+            </StackPanel>
+        </ScrollViewer>
+    </DataTemplate>
+
+    <DataTemplate x:Key="SpellDamageHistoryOverlayViewModel.Body" DataType="{x:Type vm:SpellDamageHistoryOverlayViewModel}">
+        <DockPanel>
+            <DockPanel DockPanel.Dock="Top" Margin="2,4,2,2">
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Margin="0,0,8,0">
+                    <ToggleButton Content="Select A" Command="{Binding SelectACommand}" IsChecked="{Binding IsSelectingA, Mode=OneWay}"
+                                  Foreground="{DynamicResource OverlayGood}" Margin="0,0,6,0"
+                                  ToolTip="Select or replace baseline A. Click FROM, then TO; A saves automatically." />
+                    <ToggleButton Content="Select B" Command="{Binding SelectBCommand}" IsChecked="{Binding IsSelectingB, Mode=OneWay}"
+                                  Foreground="{DynamicResource Pumpkin}" Margin="0,0,6,0"
+                                  ToolTip="Select or replace comparison B. Click FROM, then TO; B saves automatically." />
+                    <Button Content="Cancel" Command="{Binding CancelSelectionCommand}" ToolTip="Cancel the unfinished selection without changing saved A/B." />
+                </StackPanel>
+                <TextBlock Text="{Binding SelectionPrompt}" ToolTip="{Binding SelectionPrompt}" FontWeight="Bold"
+                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            </DockPanel>
+            <TextBlock DockPanel.Dock="Top" Text="{Binding Status}" ToolTip="{Binding Status}"
+                       TextTrimming="CharacterEllipsis" Margin="2,2,2,4" />
+            <TabControl x:Name="HistoryTabs" SelectedIndex="{Binding SelectedTabIndex}">
+                <TabItem Header="Line graph">
+                    <views:SpellDamageHistoryChart x:Name="HistoryChart" Report="{Binding GraphReport}"
+                                                   RangeSelectedCommand="{Binding SelectRangeCommand}"
+                                                   SelectionStartedCommand="{Binding SelectionStartedCommand}"
+                                                   SelectionVersion="{Binding SelectionVersion}"
+                                                   SelectionTarget="{Binding ActiveRangeLabel}"
+                                                   RangeA="{Binding RangeA}" RangeB="{Binding RangeB}"
+                                                   Background="Transparent" Cursor="Cross" ClipToBounds="True"
+                                                   MaxHeight="400"
+                                                   Foreground="{DynamicResource NightText}"
+                                                   BorderBrush="{DynamicResource Pumpkin}"
+                                                   AutomationProperties.HelpText="{Binding WindowStatus}"
+                                                   AutomationProperties.Name="Damage per event over time" />
+                </TabItem>
+                <TabItem Header="Data (last selection)">
+                    <DataGrid x:Name="HistoryEvents" ItemsSource="{Binding Report.Hits}" IsReadOnly="True"
+                              AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+                              EnableRowVirtualization="True" EnableColumnVirtualization="True"
+                              VirtualizingPanel.VirtualizationMode="Recycling" HeadersVisibility="Column"
+                              SelectionUnit="FullRow" AutomationProperties.Name="Spell damage events">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Time" Binding="{Binding Damage.Time, StringFormat=yyyy-MM-dd HH:mm:ss}" Width="175" />
+                            <DataGridTextColumn Header="Damage" Binding="{Binding Damage.Amount, StringFormat=N0}" Width="95" />
+                            <DataGridTextColumn Header="Rizlona" Binding="{Binding Rizlona}" Width="85" />
+                            <DataGridTextColumn Header="Target" Binding="{Binding Damage.Target}" Width="*" MinWidth="100" />
+                            <DataGridTextColumn Header="Modifier" Binding="{Binding Damage.Modifier}" Width="110" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </TabItem>
+                <TabItem Header="Compare ranges">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
+                        <StackPanel Margin="4">
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Content="Clear A" Command="{Binding ClearBaselineCommand}"
+                                        Margin="8,0,0,6" />
+                                <TextBlock Text="{Binding BaselineSummary}" TextWrapping="Wrap" Margin="0,0,0,6" />
+                            </DockPanel>
+                            <TextBlock Text="{Binding CurrentRangeSummary}" TextWrapping="Wrap" Margin="0,0,0,8" />
+                            <DataGrid x:Name="HistoryComparison" ItemsSource="{Binding ComparisonRows}" IsReadOnly="True"
+                                      AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+                                      CanUserSortColumns="False" HeadersVisibility="Column" MinWidth="490"
+                                      AutomationProperties.Name="Damage per hit range comparison">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Metric" Binding="{Binding Metric}" Width="2*" MinWidth="165" />
+                                    <DataGridTextColumn Header="A (saved)" Binding="{Binding Baseline}" Width="*" MinWidth="90" />
+                                    <DataGridTextColumn Header="B (saved)" Binding="{Binding Current}" Width="*" MinWidth="90" />
+                                    <DataGridTextColumn Header="B vs A" Binding="{Binding Change}" Width="*" MinWidth="100" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+                            <TextBlock Text="Mean, median, P95, and sample counts use non-critical hits/ticks only. Critical hits are excluded from comparison statistics but remain visible in the graph and grids. P95 is nearest rank, not a 95% confidence interval."
+                                       TextWrapping="Wrap" Margin="0,8,0,6" MaxWidth="900" HorizontalAlignment="Left" />
+                            <TextBlock Text="{Binding ComparisonNote}" TextWrapping="Wrap" MaxWidth="900" HorizontalAlignment="Left" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+                <TabItem Header="Rizlona comparison">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
+                        <StackPanel Margin="4">
+                            <TextBlock Text="{Binding SongScope}" TextWrapping="Wrap" Margin="0,0,0,6" />
+                            <CheckBox Content="Use last selected range instead of graph window"
+                                      IsChecked="{Binding UseSelectedRangeForSong}" Margin="0,0,0,8"
+                                      ToolTip="By default, Past hours sets the analysis window. Check to analyze only the last completed A/B selection." />
+                            <TextBlock Text="Per-mob comparisons: same spell, same mob name; non-critical hits only" FontWeight="Bold" Margin="0,0,0,6" />
+                            <DataGrid x:Name="HistorySongMobComparison" ItemsSource="{Binding SongMobRows}" IsReadOnly="True"
+                                      AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+                                      CanUserSortColumns="False" HeadersVisibility="Column" MinWidth="800" Height="220"
+                                      EnableRowVirtualization="True" EnableColumnVirtualization="True"
+                                      VirtualizingPanel.VirtualizationMode="Recycling"
+                                      AutomationProperties.Name="Rizlona damage comparison split by mob name">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Mob" Binding="{Binding Mob}" Width="2*" MinWidth="170" />
+                                    <DataGridTextColumn Header="Metric" Binding="{Binding Metric}" Width="2*" MinWidth="160" />
+                                    <DataGridTextColumn Header="Without song" Binding="{Binding Without}" Width="*" MinWidth="100" />
+                                    <DataGridTextColumn Header="With song" Binding="{Binding With}" Width="*" MinWidth="90" />
+                                    <DataGridTextColumn Header="With vs without" Binding="{Binding Change}" Width="*" MinWidth="115" />
+                                    <DataGridTextColumn Header="Unknown" Binding="{Binding Unknown}" Width="*" MinWidth="90" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+                            <TextBlock Text="n/a means this mob has no comparable hits in that group, or its without-song value is zero while its with-song value is nonzero."
+                                       TextWrapping="Wrap" Margin="0,6,0,8" MaxWidth="900" HorizontalAlignment="Left" />
+                            <TextBlock Text="All mobs combined (pooled, not mob-matched; non-critical hits only)" FontWeight="Bold" Margin="0,0,0,6" />
+                            <DataGrid x:Name="HistorySongComparison" ItemsSource="{Binding SongRows}" IsReadOnly="True"
+                                      AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+                                      CanUserSortColumns="False" HeadersVisibility="Column" MinWidth="620"
+                                      AutomationProperties.Name="Rizlona damage per hit comparison">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Metric" Binding="{Binding Metric}" Width="2*" MinWidth="160" />
+                                    <DataGridTextColumn Header="Without song" Binding="{Binding Without}" Width="*" MinWidth="100" />
+                                    <DataGridTextColumn Header="With song" Binding="{Binding With}" Width="*" MinWidth="90" />
+                                    <DataGridTextColumn Header="With vs without" Binding="{Binding Change}" Width="*" MinWidth="115" />
+                                    <DataGridTextColumn Header="Unknown" Binding="{Binding Unknown}" Width="*" MinWidth="90" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+                            <TextBlock Text="Rizlona's Embers: compare the selected spell's individual hits with and without the song. Sort the Rizlona column below to group the hits."
+                                       TextWrapping="Wrap" Margin="0,8,0,6" MaxWidth="900" HorizontalAlignment="Left" />
+                            <DataGrid x:Name="HistorySongEvents" ItemsSource="{Binding SongReport.Hits}" IsReadOnly="True"
+                                      AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+                                      EnableRowVirtualization="True" EnableColumnVirtualization="True" Height="240"
+                                      VirtualizingPanel.VirtualizationMode="Recycling" HeadersVisibility="Column"
+                                      SelectionUnit="FullRow" MinWidth="620"
+                                      AutomationProperties.Name="Individual hits with Rizlona state">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Time" Binding="{Binding Damage.Time, StringFormat=yyyy-MM-dd HH:mm:ss}" Width="175" />
+                                    <DataGridTextColumn Header="Damage" Binding="{Binding Damage.Amount, StringFormat=N0}" Width="95" />
+                                    <DataGridTextColumn Header="Rizlona" Binding="{Binding Rizlona}" Width="85" />
+                                    <DataGridTextColumn Header="Target" Binding="{Binding Damage.Target}" Width="*" MinWidth="100" />
+                                    <DataGridTextColumn Header="Modifier" Binding="{Binding Damage.Modifier}" Width="110" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+                            <TextBlock Text="{Binding SongNote}" TextWrapping="Wrap" Margin="0,8,0,0" MaxWidth="900" HorizontalAlignment="Left" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+                <TabItem Header="Effect combinations">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
+                        <StackPanel Margin="4">
+                            <TextBlock Text="{Binding SongScope}" TextWrapping="Wrap" Margin="0,0,0,6" />
+                            <CheckBox Content="Use last selected range instead of graph window"
+                                      IsChecked="{Binding UseSelectedRangeForSong}" Margin="0,0,0,6" />
+                            <Expander Header="Select up to five effects found in this log; set active seconds for each"
+                                      IsExpanded="True" Margin="0,0,0,6">
+                                <DockPanel>
+                                    <TextBox DockPanel.Dock="Top" Text="{Binding EffectSearch, UpdateSourceTrigger=PropertyChanged, Delay=180}"
+                                             Margin="2,2,2,6" Width="280" HorizontalAlignment="Left"
+                                             ToolTip="Find a received effect by name. Filtering does not deselect effects."
+                                             AutomationProperties.Name="Find active effect" />
+                                    <ScrollViewer MaxHeight="150" VerticalScrollBarVisibility="Auto">
+                                        <ItemsControl ItemsSource="{Binding FilteredEffectChoices}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <StackPanel Orientation="Horizontal" Margin="2">
+                                                        <CheckBox Content="{Binding Name}" IsChecked="{Binding IsSelected}"
+                                                                  IsEnabled="{Binding CanSelect}" Width="280"
+                                                                  VerticalAlignment="Center" ToolTip="{Binding Evidence}" />
+                                                        <TextBox Text="{Binding SecondsText, UpdateSourceTrigger=PropertyChanged, Delay=250}"
+                                                                 Width="65" IsReadOnly="{Binding IsFixedWindow}"
+                                                                 AutomationProperties.Name="{Binding Name}"
+                                                                 ToolTip="Active lookback in seconds after the last received-effect message. Positive number; blank means Unknown. Rizlona is fixed at six seconds." />
+                                                        <TextBlock Text=" seconds after activation" VerticalAlignment="Center" Margin="6,0,0,0" />
+                                                    </StackPanel>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                </DockPanel>
+                            </Expander>
+                            <TextBlock Text="{Binding EffectStatus}" TextWrapping="Wrap" Margin="0,0,0,6" MaxWidth="1000" HorizontalAlignment="Left" />
+                            <TextBlock Text="Matched effect on/off: same mob and identical other selected effects"
+                                       FontWeight="Bold" Margin="0,0,0,6" />
+                            <DataGrid x:Name="HistoryMatchedEffects" ItemsSource="{Binding MatchedEffectRows}" IsReadOnly="True"
+                                      AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+                                      EnableRowVirtualization="True" EnableColumnVirtualization="True" Height="220"
+                                      VirtualizingPanel.VirtualizationMode="Recycling" HeadersVisibility="Column"
+                                      MinWidth="1000" AutomationProperties.Name="Matched effect on versus off comparisons">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Mob" Binding="{Binding Mob}" Width="160" />
+                                    <DataGridTextColumn Header="Effect varied" Binding="{Binding Effect}" Width="170" />
+                                    <DataGridTextColumn Header="Other effects held constant" Binding="{Binding OtherEffects}" Width="280" />
+                                    <DataGridTextColumn Header="Without mean" Binding="{Binding WithoutMean, StringFormat=N1, TargetNullValue=n/a}" Width="110" />
+                                    <DataGridTextColumn Header="With mean" Binding="{Binding WithMean, StringFormat=N1, TargetNullValue=n/a}" Width="100" />
+                                    <DataGridTextColumn Header="Mean difference" Binding="{Binding MeanDifference, StringFormat=+0.0;-0.0;0.0, TargetNullValue=n/a}" Width="120" />
+                                    <DataGridTextColumn Header="Mean change %" Binding="{Binding MeanPercent, StringFormat=+0.0;-0.0;0.0, TargetNullValue=n/a}" Width="120" />
+                                    <DataGridTextColumn Header="Without hits" Binding="{Binding WithoutCount}" Width="100" />
+                                    <DataGridTextColumn Header="With hits" Binding="{Binding WithCount}" Width="90" />
+                                    <DataGridTextColumn Header="Without crits excluded" Binding="{Binding WithoutCrits}" Width="150" />
+                                    <DataGridTextColumn Header="With crits excluded" Binding="{Binding WithCrits}" Width="140" />
+                                    <DataGridTextColumn Header="Sample warning" Binding="{Binding SampleWarning}" Width="230" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+                            <TextBlock Text="Unknown effect states are excluded from matched comparisons, but remain in the combinations below. Missing normal hits in either condition gives n/a; percentage changes from zero to nonzero are also n/a. This controls only the selected logged effects, not all combat conditions."
+                                       TextWrapping="Wrap" Margin="0,6,0,8" MaxWidth="1000" HorizontalAlignment="Left" />
+                            <TextBlock Text="Same mob + same complete effect combination; non-critical hits only"
+                                       FontWeight="Bold" Margin="0,0,0,6" />
+                            <views:SpellDamageEffectGrid x:Name="HistoryEffectComparison" ItemsSource="{Binding EffectRows}"
+                                      Style="{DynamicResource {x:Type DataGrid}}"
+                                      EffectColumnIndex="1" SelectedEffects="{Binding SelectedEffects}" IsReadOnly="True"
+                                      AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+                                      EnableRowVirtualization="True" EnableColumnVirtualization="True" Height="220"
+                                      VirtualizingPanel.VirtualizationMode="Recycling" HeadersVisibility="Column"
+                                      MinWidth="780" AutomationProperties.Name="Damage grouped by mob and selected effect combination">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Mob" Binding="{Binding Mob}" Width="180" />
+                                    <DataGridTextColumn Header="Mean" Binding="{Binding Mean, StringFormat=N1, TargetNullValue=n/a}" Width="95" />
+                                    <DataGridTextColumn Header="Median" Binding="{Binding Median, StringFormat=N1, TargetNullValue=n/a}" Width="95" />
+                                    <DataGridTextColumn Header="P95" Binding="{Binding P95, StringFormat=N0, TargetNullValue=n/a}" Width="95" />
+                                    <DataGridTextColumn Header="Normal hits" Binding="{Binding Count}" Width="95" />
+                                    <DataGridTextColumn Header="Crits excluded" Binding="{Binding ExcludedCriticalHits}" Width="110" />
+                                    <DataGridTextColumn Header="Sample warning" Binding="{Binding SampleWarning}" Width="230" />
+                                </DataGrid.Columns>
+                            </views:SpellDamageEffectGrid>
+                            <TextBlock Text="Individual hits (including crits); hover an effect cell for its message, time, age, window, and classification reason."
+                                       FontWeight="Bold" Margin="0,8,0,6" TextWrapping="Wrap" MaxWidth="1000" HorizontalAlignment="Left" />
+                            <views:SpellDamageEffectGrid x:Name="HistoryEffectEvents" ItemsSource="{Binding EffectHits}"
+                                      Style="{DynamicResource {x:Type DataGrid}}"
+                                      SelectedEffects="{Binding SelectedEffects}" IsReadOnly="True"
+                                      AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+                                      EnableRowVirtualization="True" EnableColumnVirtualization="True" Height="240"
+                                      VirtualizingPanel.VirtualizationMode="Recycling" HeadersVisibility="Column"
+                                      MinWidth="780" AutomationProperties.Name="Individual damage hits with selected effect columns">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Time" Binding="{Binding Damage.Time, StringFormat=yyyy-MM-dd HH:mm:ss}" Width="175" />
+                                    <DataGridTextColumn Header="Damage" Binding="{Binding Damage.Amount, StringFormat=N0}" Width="95" />
+                                    <DataGridTextColumn Header="Mob" Binding="{Binding Damage.Target}" Width="180" />
+                                    <DataGridTextColumn Header="Modifier" Binding="{Binding Damage.Modifier}" Width="110" />
+                                </DataGrid.Columns>
+                            </views:SpellDamageEffectGrid>
+                            <TextBlock Text="Active means a uniquely identifiable received-effect message occurred within your configured seconds before the hit (inclusive). A unique fade ends it early. Missing activation, ambiguous messages, or unset seconds are Unknown, not evidence of absence. Zoning, login, death, and logging restarts clear prior evidence. Rizlona alone keeps its fixed six-second rule and treats missing pulses as Inactive. Same-second events follow log order. These are configurable log-based classifications, not proof of a buff's actual lifetime or causation. Different spawns sharing a mob name are combined. Small groups (under 20 normal hits) have an unstable P95; compare mean, median, and sample size too. Choices and seconds are saved across refreshes and application restarts."
+                                       TextWrapping="Wrap" Margin="0,8,0,0" MaxWidth="1000" HorizontalAlignment="Left" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+            </TabControl>
+        </DockPanel>
+    </DataTemplate>
+</ResourceDictionary>

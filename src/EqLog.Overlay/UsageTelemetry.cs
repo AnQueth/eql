@@ -39,6 +39,7 @@ internal enum UsageFeature
     MoteUpgradePlannerPanel,
     ExaltationsPanel,
     LevelingAnalyzerPanel,
+    SpellDamageHistoryPanel,
     OtherPanel,
 }
 
@@ -189,6 +190,7 @@ internal static class UsageTelemetry
             "moteplan" => UsageFeature.MoteUpgradePlannerPanel,
             "exaltations" => UsageFeature.ExaltationsPanel,
             "leveling" => UsageFeature.LevelingAnalyzerPanel,
+            "spellhistory" => UsageFeature.SpellDamageHistoryPanel,
             _ => UsageFeature.OtherPanel,
         };
     }

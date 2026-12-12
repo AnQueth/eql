@@ -88,7 +88,7 @@ public partial class OverlayPanel : UserControl
         while (source is not null)
         {
             if (source is ButtonBase or TextBoxBase or ScrollBar or Thumb or ComboBox or TabItem or Hyperlink or
-                DataGrid or DatePicker or GridSplitter or Slider)
+                DataGrid or DatePicker or GridSplitter or Slider or Views.SpellDamageHistoryChart)
             {
                 return true;
             }

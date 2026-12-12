@@ -5,6 +5,25 @@ namespace EqLog.Application.Tests;
 public sealed class SettingsServiceTests
 {
     [Fact]
+    public async Task EffectPreferencesAreCapturedBeforeBackgroundSave()
+    {
+        var repository = new Repository();
+        var service = new SettingsService(repository);
+        var settings = new AppSettings
+        {
+            SpellDamageEffects = new() { ["Amplification"] = new(true, "30") },
+        };
+        var save = service.SaveAsync(settings);
+        await repository.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        settings.SpellDamageEffects["Amplification"] = new(false, "60");
+        repository.Release.SetResult();
+        await save;
+        var persisted = Assert.Single(repository.Written).SpellDamageEffects["Amplification"];
+        Assert.True(persisted.Selected);
+        Assert.Equal("30", persisted.Seconds);
+    }
+
+    [Fact]
     public async Task SavesCaptureBeforeAwaitAndNewestQueuedSnapshotWins()
     {
         var repository = new Repository();

@@ -17,6 +17,7 @@
                 <ResourceDictionary Source="/EqLogOverlay;component/Views/OverlayResources.xaml" />
                 <!-- Per-overlay views: templates keyed {ViewModelType}.Header, .Toolbar and .Body. -->
                 <ResourceDictionary Source="/EqLogOverlay;component/Views/Overlays/DpsOverlay.xaml" />
+                <ResourceDictionary Source="/EqLogOverlay;component/Views/Overlays/SpellDamageHistoryOverlay.xaml" />
                 <ResourceDictionary Source="/EqLogOverlay;component/Views/Overlays/SpellTimersOverlay.xaml" />
                 <ResourceDictionary Source="/EqLogOverlay;component/Views/Overlays/ItemListOverlay.xaml" />
                 <ResourceDictionary Source="/EqLogOverlay;component/Views/Overlays/QuestsOverlay.xaml" />

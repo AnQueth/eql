@@ -6,6 +6,11 @@ namespace EqLog.Overlay;
 
 internal static class LogSessionComposition
 {
+    internal static SpellDamageHistory CreateDamageHistory()
+    {
+        return new(new LogHistorySource(), new SpellEffectSource());
+    }
+
     internal static string DefaultDirectory
     {
         get

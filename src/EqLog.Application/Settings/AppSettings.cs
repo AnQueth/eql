@@ -5,6 +5,8 @@ using EqLog.Core.Triggers;
 
 namespace EqLog.Application.Settings;
 
+public sealed record SpellDamageEffectPreference(bool Selected, string Seconds);
+
 public sealed class OverlayPlacement
 {
     public double Left
@@ -499,6 +501,8 @@ public sealed class AppSettings
     /// <summary>Show the known-spells list beneath active spell timers.</summary>
     public bool SpellTimersShowKnownSpells { get; set; } = true;
 
+    public Dictionary<string, SpellDamageEffectPreference> SpellDamageEffects { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>Null follows Windows app appearance; a palette fixes the user's selected theme.</summary>
     public EqLog.Core.ThemePalette? Theme
     {
@@ -531,6 +535,7 @@ public sealed class AppSettings
     public AppSettings Snapshot()
     {
         var copy = (AppSettings)MemberwiseClone();
+        copy.SpellDamageEffects = new(SpellDamageEffects ?? [], StringComparer.OrdinalIgnoreCase);
         copy.SkyWatched = SkyWatched is null ? null! : [.. SkyWatched];
         copy.Theme = Theme?.Clone();
         copy.Overlays = Overlays is null

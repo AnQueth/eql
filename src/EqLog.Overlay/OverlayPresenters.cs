@@ -114,6 +114,7 @@ public static class OverlayPresenters
     public static readonly IReadOnlyList<OverlayDefinition> All =
     [
         new("dps", "DPS", 300, 220, false, Dps),
+        new("spellhistory", "Spell Damage History", 680, 520, false, (_, _, _) => new("Spell Damage History", null, [])),
         new("taken", "Damage Taken", 280, 180, false, Taken),
         new("heals", "Healing", 280, 220, false, Heals),
         new("timers", "Spell Timers", 300, 200, false, Timers),

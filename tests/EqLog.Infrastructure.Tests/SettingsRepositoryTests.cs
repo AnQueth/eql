@@ -35,11 +35,14 @@ public sealed class SettingsRepositoryTests : IDisposable
         await repository.SaveAsync(new()
         {
             FontSize = 19,
-            LogPath = "log"
+            LogPath = "log",
+            SpellDamageEffects = new() { ["Amplification"] = new(true, "12.5") },
         });
         var loaded = await repository.LoadAsync();
         Assert.Equal(19, loaded.FontSize);
         Assert.Equal("log", loaded.LogPath);
+        Assert.True(loaded.SpellDamageEffects["Amplification"].Selected);
+        Assert.Equal("12.5", loaded.SpellDamageEffects["Amplification"].Seconds);
     }
 
     [Fact]
