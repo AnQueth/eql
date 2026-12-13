@@ -5,6 +5,7 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Shell;
+using System.Windows.Threading;
 
 namespace EqLog.Overlay;
 
@@ -20,6 +21,11 @@ public sealed class OverlayWindow : Window
     private bool _textInteraction;
     private bool _dragInteraction;
     private bool _menuInteraction;
+    private bool _pointerInteractive;
+    private readonly DispatcherTimer _pointerTimer = new(DispatcherPriority.Input)
+    {
+        Interval = TimeSpan.FromMilliseconds(20)
+    };
 
     /// <summary>Hides the floating overlay window from accessibility tools; see <see cref="Views.HiddenAutomationPeer"/>.</summary>
     protected override System.Windows.Automation.Peers.AutomationPeer OnCreateAutomationPeer()
@@ -105,6 +111,20 @@ public sealed class OverlayWindow : Window
             UpdateChrome();
         };
 
+        _pointerTimer.Tick += (_, _) => UpdateChrome();
+        IsVisibleChanged += (_, _) =>
+        {
+            if (IsVisible)
+            {
+                // Click-through windows receive no mouse moves, so poll to discover interactive controls.
+                _pointerTimer.Start();
+            }
+            else
+            {
+                _pointerTimer.Stop();
+            }
+            UpdateChrome();
+        };
         SourceInitialized += (_, _) => ApplyExStyle();
         PreviewMouseDown += (_, e) =>
         {
@@ -136,13 +156,19 @@ public sealed class OverlayWindow : Window
                 EndTextInteraction();
             }
         };
-        AddHandler(Mouse.PreviewMouseUpEvent, new MouseButtonEventHandler((_, _) => EndSliderInteraction()), true);
+        AddHandler(Mouse.PreviewMouseUpEvent, new MouseButtonEventHandler((_, _) =>
+        {
+            EndSliderInteraction();
+            UpdateChrome();
+        }), true);
         AddHandler(Mouse.LostMouseCaptureEvent, new MouseEventHandler((_, _) =>
         {
             if (FindAncestor<Slider>(Mouse.Captured as DependencyObject) is null)
             {
                 EndSliderInteraction();
             }
+            UpdateChrome();
+            ApplyExStyle();
         }), true);
         Deactivated += (_, _) =>
         {
@@ -156,7 +182,12 @@ public sealed class OverlayWindow : Window
         };
         MouseEnter += (_, _) => UpdateChrome();
         MouseLeave += (_, _) => UpdateChrome();
-        Closed += (_, _) => CloseMenu();
+        MouseMove += (_, _) => UpdateChrome();
+        Closed += (_, _) =>
+        {
+            _pointerTimer.Stop();
+            CloseMenu();
+        };
         SetLocked(false);
     }
 
@@ -172,6 +203,7 @@ public sealed class OverlayWindow : Window
         {
             Panel.ViewModel.SetDocked(false);
             Content = Panel;
+            UpdateChrome();
         }
     }
 
@@ -179,6 +211,7 @@ public sealed class OverlayWindow : Window
     {
         CloseMenu();
         Content = null;
+        UpdateChrome();
     }
 
     public void SetHoverOnlyChrome(bool enabled)
@@ -192,12 +225,14 @@ public sealed class OverlayWindow : Window
         if (Content != Panel)
         {
             Panel.ViewModel.IsChromeHidden = false;
+            SetPointerInteractive(false);
             return;
         }
         if (!IsVisible)
         {
             Panel.ViewModel.IsBackgroundHovered = false;
             Panel.ViewModel.IsChromeHidden = false;
+            SetPointerInteractive(false);
             return;
         }
 
@@ -206,10 +241,30 @@ public sealed class OverlayWindow : Window
         {
             throw new System.ComponentModel.Win32Exception(System.Runtime.InteropServices.Marshal.GetLastWin32Error());
         }
-        var position = PointFromScreen(new Point(cursor.X, cursor.Y));
-        bool hovered = _menuInteraction || new Rect(0, 0, ActualWidth, ActualHeight).Contains(position);
+        UpdatePointer(PointFromScreen(new Point(cursor.X, cursor.Y)));
+    }
+
+    internal void UpdatePointer(Point position)
+    {
+        bool inside = Content == Panel && IsVisible && new Rect(0, 0, ActualWidth, ActualHeight).Contains(position);
+        bool hovered = _menuInteraction || inside;
         Panel.ViewModel.IsBackgroundHovered = hovered;
         Panel.ViewModel.IsChromeHidden = _hoverOnlyChrome && !hovered;
+        var resize = WindowChrome.GetWindowChrome(this).ResizeBorderThickness;
+        bool onResizeEdge = position.X < resize.Left || position.Y < resize.Top ||
+            position.X >= ActualWidth - resize.Right || position.Y >= ActualHeight - resize.Bottom;
+        SetPointerInteractive(!_locked && inside &&
+            (onResizeEdge || OverlayPanel.IsInteractive(InputHitTest(position) as DependencyObject)));
+    }
+
+    private void SetPointerInteractive(bool interactive)
+    {
+        if (_pointerInteractive == interactive)
+        {
+            return;
+        }
+        _pointerInteractive = interactive;
+        ApplyExStyle();
     }
 
     public void SetLocked(bool locked)
@@ -226,6 +281,7 @@ public sealed class OverlayWindow : Window
         Panel.ViewModel.IsLocked = locked;
         WindowChrome.GetWindowChrome(this).ResizeBorderThickness = new Thickness(locked ? 0 : 6);
         ApplyExStyle();
+        UpdateChrome();
     }
 
     internal bool BeginHeaderMenuInteraction()
@@ -296,18 +352,20 @@ public sealed class OverlayWindow : Window
         }
 
         int always = NativeMethods.WS_EX_TOOLWINDOW | NativeMethods.WS_EX_LAYERED;
-        bool typing = Panel.Key is "npcs" or "inventory" or "moteplan" or "leveling" or "spellhistory" ||
-            _sliderInteraction || _textInteraction || _dragInteraction || _menuInteraction;
-        if (_locked || !typing)
+        bool activating = !_locked && (_sliderInteraction || _textInteraction || _dragInteraction || _menuInteraction);
+        bool interactive = !_locked &&
+            (_pointerInteractive || _sliderInteraction || _dragInteraction || _menuInteraction || IsMouseCaptureWithin);
+        if (!activating)
         {
             always |= NativeMethods.WS_EX_NOACTIVATE;
         }
-        int remove = _locked ? 0 : NativeMethods.WS_EX_TRANSPARENT;
-        if (!_locked && typing)
+        if (!interactive)
         {
-            remove |= NativeMethods.WS_EX_NOACTIVATE;
+            always |= NativeMethods.WS_EX_TRANSPARENT;
         }
-        NativeMethods.SetExStyle(hwnd, _locked ? always | NativeMethods.WS_EX_TRANSPARENT : always, remove);
+        int remove = (interactive ? NativeMethods.WS_EX_TRANSPARENT : 0) |
+            (activating ? NativeMethods.WS_EX_NOACTIVATE : 0);
+        NativeMethods.SetExStyle(hwnd, always, remove);
     }
 
     /// <summary>Games that grab topmost (borderless fullscreen) can cover us; push ourselves back on top.</summary>

@@ -43,7 +43,9 @@ The app reads the selected log's history, then follows new entries.
 - In an overlay's **⋮** header menu, adjust the background opacity of an unlocked
   floating panel or choose where a docked panel lives. The menu captures the mouse
   while open, including when adjusting opacity or choosing a workspace. Close it to
-  restore normal overlay input.
+  restore click-through outside buttons, links, input controls, and resize edges.
+  Plain text and empty panel space pass mouse clicks to the game, even when unlocked.
+  Locking a floating panel makes the entire panel click-through.
 - Use **+** to add workspaces; right-click a tab to rename or delete it.
 - **Appearance** controls themes and custom palettes. Per-panel font and lock
   settings are under **General > Overlays**; background opacity is also available

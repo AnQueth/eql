@@ -113,6 +113,7 @@ public sealed class OverlayChromeTests
                 VerifyCardTableBindings();
                 VerifyTableLayout();
                 VerifyFloatingChrome();
+                VerifyFloatingClickThrough();
                 VerifyFloatingMenuCapture();
                 VerifyMoteColumns();
                 VerifyAllMoteTiersVisible();
@@ -954,6 +955,138 @@ public sealed class OverlayChromeTests
         }
     }
 
+    private static void VerifyFloatingClickThrough()
+    {
+        foreach (string key in new[] { "dps", "npcs", "inventory", "moteplan", "leveling", "spellhistory" })
+        {
+            var panel = new OverlayPanel(key, "Test", false);
+            var button = new Button { Content = "Action", Width = 70 };
+            var disabled = new Button { Content = "Disabled", Width = 70, IsEnabled = false };
+            var text = new TextBox { Text = "Filter", Width = 90 };
+            var combo = new ComboBox { Width = 80 };
+            var slider = new Slider { Width = 80 };
+            combo.Items.Add("Choice");
+            var toolbar = new StackPanel { Orientation = Orientation.Horizontal };
+            toolbar.Children.Add(button);
+            toolbar.Children.Add(disabled);
+            toolbar.Children.Add(text);
+            toolbar.Children.Add(combo);
+            toolbar.Children.Add(slider);
+            panel.Toolbar.ContentTemplateSelector = null;
+            panel.Toolbar.Content = toolbar;
+
+            var plain = new TextBlock
+            {
+                Text = "Plain damage text",
+                HorizontalAlignment = HorizontalAlignment.Left,
+                VerticalAlignment = VerticalAlignment.Top,
+                Margin = new Thickness(20)
+            };
+            bool linkEnabled = true;
+            var link = new TextBlock
+            {
+                Text = "Wiki link",
+                HorizontalAlignment = HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Top,
+                Margin = new Thickness(20)
+            };
+            ClickCommand.SetCommand(link, new EqLog.Overlay.Mvvm.RelayCommand(() =>
+            {
+            }, () => linkEnabled));
+            var chart = new SpellDamageHistoryChart
+            {
+                Height = 70,
+                Margin = new Thickness(20),
+                VerticalAlignment = VerticalAlignment.Bottom
+            };
+            var body = new Grid { Background = Brushes.Transparent };
+            body.Children.Add(plain);
+            body.Children.Add(link);
+            body.Children.Add(chart);
+            panel.BodyHost.ContentTemplateSelector = null;
+            panel.BodyHost.Content = body;
+            var window = new OverlayWindow(panel)
+            {
+                Width = 500,
+                Height = 320,
+                Left = -10000,
+                Top = -10000,
+            };
+            try
+            {
+                window.AttachPanel();
+                window.Show();
+                window.UpdateLayout();
+                var handle = new WindowInteropHelper(window).Handle;
+                var blank = body.TranslatePoint(new Point(body.ActualWidth / 2, body.ActualHeight / 2), window);
+                window.UpdatePointer(blank);
+                Assert.NotEqual(0, ExStyle(handle) & NativeMethods.WS_EX_TRANSPARENT);
+                Assert.NotEqual(0, ExStyle(handle) & NativeMethods.WS_EX_NOACTIVATE);
+                Check(plain, false);
+                Check(button, true);
+                Check(disabled, false);
+                Check(text, true);
+                Check(combo, true);
+                Check(slider, true);
+                Check(chart, true);
+                Check(link, true);
+                linkEnabled = false;
+                Check(link, false);
+                Check(panel.HeaderMenuButton, true);
+                Check(panel.DragHandle, true);
+                window.UpdatePointer(new Point(1, window.ActualHeight / 2));
+                Assert.Equal(0, ExStyle(handle) & NativeMethods.WS_EX_TRANSPARENT);
+
+                Check(button, true);
+                Assert.True(Mouse.Capture(button));
+                window.UpdatePointer(blank);
+                Assert.Equal(0, ExStyle(handle) & NativeMethods.WS_EX_TRANSPARENT);
+                Mouse.Capture(null);
+                Assert.NotEqual(0, ExStyle(handle) & NativeMethods.WS_EX_TRANSPARENT);
+
+                slider.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left)
+                {
+                    RoutedEvent = Mouse.PreviewMouseDownEvent,
+                });
+                window.UpdatePointer(blank);
+                Assert.Equal(0, ExStyle(handle) & NativeMethods.WS_EX_TRANSPARENT);
+                slider.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left)
+                {
+                    RoutedEvent = Mouse.PreviewMouseUpEvent,
+                });
+                Assert.NotEqual(0, ExStyle(handle) & NativeMethods.WS_EX_TRANSPARENT);
+
+                text.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left)
+                {
+                    RoutedEvent = Mouse.PreviewMouseDownEvent,
+                });
+                Assert.Equal(0, ExStyle(handle) & NativeMethods.WS_EX_NOACTIVATE);
+                window.UpdatePointer(blank);
+                Assert.NotEqual(0, ExStyle(handle) & NativeMethods.WS_EX_TRANSPARENT);
+                window.SetLocked(true);
+                Check(button, false);
+                window.UpdatePointer(new Point(1, window.ActualHeight / 2));
+                Assert.NotEqual(0, ExStyle(handle) & NativeMethods.WS_EX_TRANSPARENT);
+                window.SetLocked(false);
+                Check(button, true);
+                Assert.NotEqual(0, ExStyle(handle) & NativeMethods.WS_EX_NOACTIVATE);
+
+                void Check(FrameworkElement element, bool interactive)
+                {
+                    Assert.True(element.ActualWidth > 0 && element.ActualHeight > 0, element.GetType().Name);
+                    var point = element.TranslatePoint(new Point(element.ActualWidth / 2, element.ActualHeight / 2), window);
+                    window.UpdatePointer(point);
+                    Assert.Equal(!interactive, (ExStyle(handle) & NativeMethods.WS_EX_TRANSPARENT) != 0);
+                }
+            }
+            finally
+            {
+                Mouse.Capture(null);
+                window.Close();
+            }
+        }
+    }
+
     private static void VerifyFloatingMenuCapture()
     {
         var panel = new OverlayPanel("dps", "DPS", false);
@@ -977,9 +1110,11 @@ public sealed class OverlayChromeTests
             window.UpdateLayout();
             window.SetHoverOnlyChrome(true);
             var handle = new WindowInteropHelper(window).Handle;
+            Assert.NotEqual(0, ExStyle(handle) & NativeMethods.WS_EX_TRANSPARENT);
 
             OpenMenu();
             Assert.Same(menu, Mouse.Captured);
+            Assert.Equal(0, ExStyle(handle) & NativeMethods.WS_EX_TRANSPARENT);
             Assert.Equal(0, ExStyle(handle) & NativeMethods.WS_EX_NOACTIVATE);
             Assert.False(panel.ViewModel.IsChromeHidden);
 
@@ -1005,6 +1140,7 @@ public sealed class OverlayChromeTests
             WaitForFilter(() => closedMenus == 1, "The overlay menu did not finish closing.");
             Assert.Null(Mouse.Captured);
             Assert.NotEqual(0, ExStyle(handle) & NativeMethods.WS_EX_NOACTIVATE);
+            Assert.NotEqual(0, ExStyle(handle) & NativeMethods.WS_EX_TRANSPARENT);
 
             OpenMenu();
             window.SetLocked(true);

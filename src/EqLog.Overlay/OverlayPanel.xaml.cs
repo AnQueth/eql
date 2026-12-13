@@ -87,6 +87,15 @@ public partial class OverlayPanel : UserControl
     {
         while (source is not null)
         {
+            if (source is UIElement { IsEnabled: false } or ContentElement { IsEnabled: false })
+            {
+                return false;
+            }
+            if (Views.ClickCommand.GetCommand(source) is { } command &&
+                command.CanExecute(Views.ClickCommand.GetCommandParameter(source)))
+            {
+                return true;
+            }
             if (source is ButtonBase or TextBoxBase or ScrollBar or Thumb or ComboBox or TabItem or Hyperlink or
                 DataGrid or DatePicker or GridSplitter or Slider or Views.SpellDamageHistoryChart)
             {
