@@ -221,7 +221,7 @@ public sealed class QuestsOverlayViewModel : OverlayViewModel, IDisposable
         }
 
         OverlayContent content = _filterWork.Result
-            ?? new OverlayContent("Quest opportunities", state.CharacterName,
+            ?? new OverlayContent(Caption, state.CharacterName,
                 [new OverlayRow("Filtering quest opportunities...", Wrap: true)]);
         if (FilterError.Length > 0)
         {
@@ -278,7 +278,7 @@ public sealed class QuestsOverlayViewModel : OverlayViewModel, IDisposable
                 : "No quests or items match your filter.", Wrap: true));
         }
 
-        return new OverlayContent("Quest opportunities", character, rows);
+        return new OverlayContent("Quest Opportunities", character, rows);
     }
 
     /// <inheritdoc />

@@ -741,7 +741,7 @@ public sealed class NpcBrowserOverlayViewModel : OverlayViewModel, IDisposable
         {
             string intro = _storageError ?? _dpsStatus ??
                 "Importing the selected log's history and recording new interactions. Choose a name/zone above. Unlock floating overlays to search.";
-            Show("NPC compendium", "Search recorded NPCs or look up an exact name", [new(intro, Wrap: true)]);
+            Show(Caption, "Search recorded NPCs or look up an exact name", [new(intro, Wrap: true)]);
             return;
         }
         var resistanceInfo = _services.GetMob(zone, mob);

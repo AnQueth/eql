@@ -1,7 +1,46 @@
 <FlowDocument xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-              Tag="1.0.56" FontFamily="Segoe UI" FontSize="14" PagePadding="24"
+              Tag="1.0.57" FontFamily="Segoe UI" FontSize="14" PagePadding="24"
               TextAlignment="Left" Foreground="{DynamicResource NightText}"
               Background="{DynamicResource NightBackground}">
+    <Paragraph FontSize="26" FontWeight="Bold" Foreground="{DynamicResource Pumpkin}" Margin="0,0,0,6">
+        What's New in 1.0.57
+    </Paragraph>
+    <Paragraph Foreground="{DynamicResource NightMuted}" Margin="0,0,0,6">
+        Released December 14, 2026 at 1:25 PM CT.
+    </Paragraph>
+    <Section>
+        <Paragraph FontSize="19" FontWeight="Bold" Foreground="{DynamicResource Pumpkin}">
+            See what wiki lookups are doing
+        </Paragraph>
+        <Paragraph>
+            Enable Wiki Activity under Settings &gt; General &gt; Overlays. The panel
+            now shows friendly names and plain-language states for downloads, saved-data
+            lookups, and item quest scans. Hover a download to see why it is queued;
+            Recent results distinguish saved answers from completed downloads and
+            failures.
+        </Paragraph>
+    </Section>
+    <Section>
+        <Paragraph FontSize="19" FontWeight="Bold" Foreground="{DynamicResource Pumpkin}">
+            Keep wiki requests paced together
+        </Paragraph>
+        <Paragraph>
+            The app can now download up to two wiki pages at once, while starting no
+            more than one new request per second. Retries use the same queue and pacing.
+            When the wiki reports that it is busy or provides a Retry-After delay, new
+            requests pause across the scheduler; requests already in progress can finish.
+        </Paragraph>
+    </Section>
+    <Section>
+        <Paragraph FontSize="19" FontWeight="Bold" Foreground="{DynamicResource Pumpkin}">
+            Find overlays by their titles
+        </Paragraph>
+        <Paragraph>
+            Multiword overlay names now use consistent Title Case in Settings &gt;
+            General &gt; Overlays and on the panels, including Mob Info, NPC Compendium,
+            Quest Opportunities, and Wiki Activity. Saved overlay settings are unchanged.
+        </Paragraph>
+    </Section>
     <Paragraph FontSize="26" FontWeight="Bold" Foreground="{DynamicResource Pumpkin}" Margin="0,0,0,6">
         What's New in 1.0.56
     </Paragraph>

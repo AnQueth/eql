@@ -358,7 +358,7 @@ public sealed class SkyOverlayViewModel : OverlayViewModel, IDisposable
         }
 
         OverlayContent content = _filterWork.Result
-            ?? new OverlayContent("Sky quest tracker", state.CharacterName,
+            ?? new OverlayContent(Caption, state.CharacterName,
                 [new OverlayRow("Filtering Sky quests...", Wrap: true)]);
         if (FilterError.Length > 0 && state.Status != FilterError)
         {
@@ -473,7 +473,7 @@ internal static class SkyOverlayRenderer
             {
                 rows.Add(new("Loading Plane of Sky quests...", Wrap: true));
             }
-            return new("Sky quest tracker", null, rows);
+            return new("Sky Quest Tracker", null, rows);
         }
 
         var classQuests = catalog.Quests
@@ -501,7 +501,7 @@ internal static class SkyOverlayRenderer
             subtitle += $" · {character}";
         }
         token.ThrowIfCancellationRequested();
-        return new("Sky quest tracker", subtitle, rows);
+        return new("Sky Quest Tracker", subtitle, rows);
     }
 
     private static string AddSkyClassRows(List<OverlayRow> rows, SkyQuestCatalog catalog, IReadOnlyList<SkyQuest> classQuests,

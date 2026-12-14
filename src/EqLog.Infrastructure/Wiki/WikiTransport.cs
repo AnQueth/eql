@@ -18,7 +18,8 @@ public sealed class WikiTransport : IWikiTransport
         ArgumentNullException.ThrowIfNull(http);
         _http = http;
         _ownsHttp = ownsHttp;
-        _scheduler = new(http, interval ?? TimeSpan.FromSeconds(1), maximumWait ?? TimeSpan.FromSeconds(30));
+        _scheduler = new(http, interval ?? TimeSpan.FromSeconds(1), maximumWait ?? TimeSpan.FromSeconds(30),
+            maximumConcurrency: 2);
         _client = new(new ScheduledHandler(_scheduler, _context))
         {
             Timeout = Timeout.InfiniteTimeSpan

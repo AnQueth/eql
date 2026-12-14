@@ -218,7 +218,7 @@ public partial class MainWindow
         int active = items.Count(i => i == _questActiveItem && !Cached(i));
         int queued = Math.Max(0, items.Length - completed - active);
         string summary = items.Length == 0 ? "Waiting for inventory or loot" :
-            $"{completed:N0} / {items.Length:N0} checked ({100.0 * completed / items.Length:0}%) · {cached:N0} cached · {queued:N0} queued · {failed:N0} failed";
+            $"{completed:N0} of {items.Length:N0} items checked ({100.0 * completed / items.Length:0}%) · {queued:N0} left · {failed:N0} failed";
         var waiting = items.Where(i => !Cached(i) && !_questAttempted.Contains(i)).ToArray();
         return new(items.Length, completed, summary, waiting, cached, queued, failed);
     }

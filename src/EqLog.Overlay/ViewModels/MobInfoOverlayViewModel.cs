@@ -410,8 +410,8 @@ public sealed class MobInfoOverlayViewModel : OverlayViewModel,
         _services.PersistTimeout(seconds);
         if (CanSaveData)
         {
-            StatusText = seconds == 0 ? "Mob info stays visible until the next consider." :
-                $"Mob info will show for {seconds:g} seconds after each new consider.";
+            StatusText = seconds == 0 ? "Mob Info stays visible until the next consider." :
+                $"Mob Info will show for {seconds:g} seconds after each new consider.";
         }
         if (IsActive)
         {
@@ -553,7 +553,7 @@ public sealed class MobInfoOverlayViewModel : OverlayViewModel,
     {
         if (_consideredMob is not { } considered)
         {
-            Show("Mob info", "Use /consider in game", []);
+            Show(Caption, "Use /consider in game", []);
             return;
         }
         Show(BuildMobInfoContent(_services.GetMob(_consideredZone, considered.Mob), considered.Mob,

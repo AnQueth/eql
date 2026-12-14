@@ -241,7 +241,7 @@ public sealed class InventoryOverlayViewModel : OverlayViewModel, IDisposable
     /// <inheritdoc />
     protected override void OnFrame(OverlayFrameMessage frame)
     {
-        Show("Inventory & loot quests", frame.Snapshot.CharacterName, []);
+        Show(Caption, frame.Snapshot.CharacterName, []);
     }
 
     /// <inheritdoc />
@@ -536,11 +536,11 @@ public sealed class MergeOverlayViewModel : OverlayViewModel
             _revision = snapshot.Revision;
             _lastCharacter = character;
             _lastExport = snapshot.Export;
-            Show("Ready to merge", character, []);
+            Show(Caption, character, []);
             Refresh();
             return;
         }
-        Show("Ready to merge", character, []);
+        Show(Caption, character, []);
     }
 
     private async Task ApplyAsync(InventoryMergeResult result, CancellationToken cancellation, long revision, string? character)

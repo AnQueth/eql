@@ -146,7 +146,7 @@ public sealed class MergeOverlayTests
         Assert.False(merge.Locked);
         Assert.Equal(680, merge.Width);
         Assert.Equal(620, merge.Height);
-        Assert.Equal("Ready to merge", OverlayPresenters.All.Single(def => def.Key == "merge").Caption);
+        Assert.Equal("Ready to Merge", OverlayPresenters.All.Single(def => def.Key == "merge").Caption);
         Assert.Empty(settings.DockWindow.Workspaces);
     }
 

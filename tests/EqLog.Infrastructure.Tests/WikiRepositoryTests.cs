@@ -191,7 +191,7 @@ public sealed class WikiRepositoryTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Scheduler_RetryAfterYieldsLane_AndCancellationStopsBackoff(bool dateHeader)
+    public async Task Scheduler_RetryAfterPausesOtherRequests_AndCancellationStopsBackoff(bool dateHeader)
     {
         var failed = Signal();
         int attempts = 0;
@@ -214,13 +214,63 @@ public sealed class WikiRepositoryTests
         using var cancel = new CancellationTokenSource();
         var retry = scheduler.SendAsync(request, new(WikiPriority.Background), cancel.Token);
         await failed.Task.WaitAsync(TimeSpan.FromSeconds(5));
-        using var urgent = await scheduler.SendAsync(con, new(WikiPriority.RealTime), default)
-            .WaitAsync(TimeSpan.FromSeconds(5));
+        using var urgentCancel = new CancellationTokenSource();
+        await UntilAsync(() => scheduler.Snapshot().Recent.Any(e => e.Message.Contains("Server cooldown")));
+        var urgent = scheduler.SendAsync(con, new(WikiPriority.RealTime), urgentCancel.Token);
         await Task.Delay(50);
+        Assert.False(urgent.IsCompleted);
         Assert.False(retry.IsCompleted);
         await cancel.CancelAsync();
+        await urgentCancel.CancelAsync();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => retry);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => urgent);
         Assert.Equal(1, attempts);
+    }
+
+    [Theory]
+    [InlineData(429, "delta")]
+    [InlineData(429, "date")]
+    [InlineData(429, "none")]
+    [InlineData(503, "delta")]
+    public async Task Scheduler_ServerCooldownAppliesToUnrelatedRequestsAndRetries(int status, string header)
+    {
+        var starts = new ConcurrentQueue<DateTime>();
+        DateTime resume = default;
+        using var http = new HttpClient(new Handler((_, _) =>
+        {
+            starts.Enqueue(DateTime.UtcNow);
+            if (starts.Count == 1)
+            {
+                var response = new HttpResponseMessage((HttpStatusCode)status);
+                resume = DateTime.UtcNow.AddSeconds(1);
+                if (header == "delta")
+                {
+                    response.Headers.RetryAfter = new(TimeSpan.FromSeconds(1));
+                }
+                else if (header == "date")
+                {
+                    resume = DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 2).UtcDateTime;
+                    response.Headers.RetryAfter = new(new DateTimeOffset(resume));
+                }
+                return Task.FromResult(response);
+            }
+            return Task.FromResult(Response("{}"));
+        }));
+        await using var scheduler = new WikiRequestScheduler(http, TimeSpan.FromMilliseconds(100), TimeSpan.FromMinutes(1),
+            TimeSpan.Zero, maximumConcurrency: 2);
+        using var first = Request("retry");
+        using var second = Request("unrelated");
+        var retry = scheduler.SendAsync(first, new(WikiPriority.Background), default);
+        await UntilAsync(() => scheduler.Snapshot().Recent.Any(e => e.Message.Contains("Server cooldown")));
+        var urgent = scheduler.SendAsync(second, new(WikiPriority.RealTime), default);
+        foreach (var response in await Task.WhenAll(retry, urgent).WaitAsync(TimeSpan.FromSeconds(8)))
+        {
+            response.Dispose();
+        }
+        var measured = starts.ToArray();
+        Assert.Equal(3, measured.Length);
+        Assert.True(measured[1] >= resume);
+        Assert.True(measured[2] - measured[1] >= TimeSpan.FromMilliseconds(95));
     }
 
     [Fact]
@@ -420,9 +470,9 @@ public sealed class WikiRepositoryTests
         {
             string name = Title(request);
             order.Enqueue(name);
-            if (name.StartsWith("Blocking|", StringComparison.Ordinal))
+            if (name.StartsWith("Blocking", StringComparison.Ordinal))
             {
-                entered.SetResult();
+                entered.TrySetResult();
                 await release.Task.WaitAsync(token);
             }
             return SpellPage();
@@ -430,14 +480,16 @@ public sealed class WikiRepositoryTests
         await using var repository = new WikiRepository(http, new(), () => Task.CompletedTask, TimeSpan.Zero);
         var blocking = repository.GetSpellAsync("Blocking", WikiPriority.Background, false, default);
         await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        var blocking2 = repository.GetSpellAsync("Blocking2", WikiPriority.Background, false, default);
+        await UntilAsync(() => order.Count == 2);
         var low = repository.GetSpellAsync("Background", WikiPriority.Background, false, default);
         var con = repository.GetSpellAsync("Promoted", WikiPriority.Background, false, default);
         var urgent = repository.GetSpellAsync("Promoted", WikiPriority.RealTime, false, default);
         await UntilAsync(() => repository.PendingRequestCount == 2);
         release.SetResult();
-        await Task.WhenAll(blocking, low, con, urgent).WaitAsync(TimeSpan.FromSeconds(5));
-        Assert.Equal(3, order.Count);
-        Assert.StartsWith("Promoted|", order.ToArray()[1]);
+        await Task.WhenAll(blocking, blocking2, low, con, urgent).WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(4, order.Count);
+        Assert.StartsWith("Promoted|", order.ToArray()[2]);
     }
 
     [Theory]
@@ -474,7 +526,7 @@ public sealed class WikiRepositoryTests
             : repository.GetSpellAsync("Flame X", WikiPriority.Background, false, default);
         await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
         var con = repository.GetMobAsync("Urgent NPC", WikiPriority.RealTime, false, default);
-        await UntilAsync(() => repository.PendingRequestCount == 1);
+        await con.WaitAsync(TimeSpan.FromSeconds(5));
         release.SetResult();
         await Task.WhenAll(background, con).WaitAsync(TimeSpan.FromSeconds(5));
         Assert.Contains("titles=Urgent NPC|", calls.ToArray()[1]);
@@ -482,21 +534,22 @@ public sealed class WikiRepositoryTests
     }
 
     [Fact]
-    public async Task Scheduler_PacesFromCompletionAndDoesNotOverlapHttp()
+    public async Task Scheduler_PacesStartsAndBoundsParallelHttp()
     {
         var clock = System.Diagnostics.Stopwatch.StartNew();
         var timings = new ConcurrentQueue<(double Started, double Finished)>();
         int active = 0;
         using var http = new HttpClient(new Handler(async (_, token) =>
         {
-            Assert.Equal(1, Interlocked.Increment(ref active));
+            Assert.InRange(Interlocked.Increment(ref active), 1, 2);
             double start = clock.Elapsed.TotalMilliseconds;
-            await Task.Delay(25, token);
+            await Task.Delay(2250, token);
             timings.Enqueue((start, clock.Elapsed.TotalMilliseconds));
             Interlocked.Decrement(ref active);
             return Response("{}");
         }));
-        await using var scheduler = new WikiRequestScheduler(http, TimeSpan.FromMilliseconds(100), TimeSpan.FromMinutes(1));
+        await using var scheduler = new WikiRequestScheduler(http, TimeSpan.FromSeconds(1), TimeSpan.FromMinutes(1),
+            maximumConcurrency: 2);
         using var one = Request("one");
         using var two = Request("two");
         using var three = Request("three");
@@ -506,13 +559,15 @@ public sealed class WikiRepositoryTests
             scheduler.SendAsync(two, new(WikiPriority.Interactive), default),
             scheduler.SendAsync(three, new(WikiPriority.Background), default),
         };
-        foreach (var response in await Task.WhenAll(tasks).WaitAsync(TimeSpan.FromSeconds(5)))
+        foreach (var response in await Task.WhenAll(tasks).WaitAsync(TimeSpan.FromSeconds(10)))
         {
             response.Dispose();
         }
         var measured = timings.ToArray();
-        Assert.True(measured[1].Started - measured[0].Finished >= 95);
-        Assert.True(measured[2].Started - measured[1].Finished >= 95);
+        Assert.True(measured[1].Started - measured[0].Started >= 995);
+        Assert.True(measured[2].Started - measured[1].Started >= 995);
+        Assert.True(measured[1].Started < measured[0].Finished);
+        Assert.True(measured[2].Started >= measured[0].Finished);
     }
 
     [Fact]

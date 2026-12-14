@@ -6,7 +6,7 @@ using EqLog.Application.Wiki;
 
 namespace EqLog.Infrastructure.Wiki;
 
-/// <summary>One paced HTTP lane. Priority is reevaluated after pacing and between pagination/fallback requests.</summary>
+/// <summary>Bounded HTTP concurrency with shared start pacing, server cooldowns and priority scheduling.</summary>
 internal sealed class WikiRequestScheduler : IAsyncDisposable
 {
     private readonly object _gate = new();
@@ -17,6 +17,9 @@ internal sealed class WikiRequestScheduler : IAsyncDisposable
     private readonly TimeSpan _interval;
     private readonly TimeSpan _maximumWait;
     private readonly Task _worker;
+    private readonly SemaphoreSlim _slots;
+    private readonly HashSet<Task> _inFlight = [];
+    private DateTime _nextRequestUtc = DateTime.MinValue;
     private readonly ResiliencePipeline<HttpResponseMessage> _retry;
     private long _sequence;
     private int _servedSinceFairness;
@@ -70,10 +73,12 @@ internal sealed class WikiRequestScheduler : IAsyncDisposable
     }
 
     public WikiRequestScheduler(HttpClient http, TimeSpan interval, TimeSpan maximumWait,
-        TimeSpan? retryDelay = null)
+        TimeSpan? retryDelay = null, int maximumConcurrency = 1)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(interval, TimeSpan.Zero);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(maximumWait, TimeSpan.Zero);
+        ArgumentOutOfRangeException.ThrowIfLessThan(maximumConcurrency, 1);
+        _slots = new(maximumConcurrency, maximumConcurrency);
         _http = http;
         _interval = interval;
         _maximumWait = maximumWait;
@@ -193,97 +198,66 @@ internal sealed class WikiRequestScheduler : IAsyncDisposable
 
     private async Task RunAsync()
     {
-        DateTime next = DateTime.MinValue;
         try
         {
             while (true)
             {
                 await ((Task)_ready.WaitAsync(_stop.Token)).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-                TimeSpan delay;
-                while (!_stop.IsCancellationRequested && (delay = next - DateTime.UtcNow) > TimeSpan.Zero)
-                {
-                    await Task.Delay(delay < TimeSpan.FromMilliseconds(1) ? TimeSpan.FromMilliseconds(1) : delay,
-                        _stop.Token).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-                }
-                if (_stop.IsCancellationRequested)
-                {
-                    break;
-                }
-                Request request;
-                bool servedFairness;
-                lock (_gate)
-                {
-                    // Pending contexts can be promoted while another HTTP request or the pacing delay is active.
-                    var queued = _pending.UnorderedItems.Select(i => i.Element).ToArray();
-                    _pending.Clear();
-                    DateTime now = DateTime.UtcNow;
-                    Request? fair = _servedSinceFairness >= 8
-                        ? queued.Where(r => !r.Token.IsCancellationRequested &&
-                            r.Context.Priority > WikiPriority.RealTime && now - r.Enqueued >= _maximumWait)
-                            .MinBy(r => r.Sequence)
-                        : null;
-                    foreach (var item in queued)
-                    {
-                        int priority = item == fair ? -1 : (int)item.Context.Priority;
-                        _pending.Enqueue(item, (priority, item.Sequence));
-                    }
-                    request = _pending.Dequeue();
-                    request.Activity.State = "Sending";
-                    servedFairness = request == fair;
-                }
-                if (request.Token.IsCancellationRequested)
-                {
-                    request.Completion.TrySetCanceled(request.Token);
-                    continue;
-                }
-                using var linked = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token, request.Token);
-                _servedSinceFairness = servedFairness ? 0 : Math.Min(8, _servedSinceFairness + 1);
+                _stop.Token.ThrowIfCancellationRequested();
+                await _slots.WaitAsync(_stop.Token).ConfigureAwait(false);
+                bool dispatched = false;
                 try
                 {
-                    using var outgoing = new HttpRequestMessage(request.Message.Method, request.Message.RequestUri);
-                    foreach (var header in request.Message.Headers)
+                    while (!dispatched)
                     {
-                        outgoing.Headers.TryAddWithoutValidation(header.Key, header.Value);
-                    }
-                    var response = await _http.SendAsync(outgoing, HttpCompletionOption.ResponseContentRead,
-                        linked.Token).ConfigureAwait(false);
-                    bool retry = response.StatusCode is HttpStatusCode.RequestTimeout or HttpStatusCode.TooManyRequests ||
-                        (int)response.StatusCode >= 500;
-                    if (retry && request.Activity.Attempt < 4)
-                    {
+                        _stop.Token.ThrowIfCancellationRequested();
+                        TimeSpan delay;
                         lock (_gate)
                         {
-                            request.Activity.State = $"Retry backoff: HTTP {(int)response.StatusCode}";
+                            DateTime now = DateTime.UtcNow;
+                            delay = _nextRequestUtc - now;
+                            if (delay <= TimeSpan.Zero)
+                            {
+                                // Reevaluate promotions and fairness only when a send can actually start.
+                                var queued = _pending.UnorderedItems.Select(i => i.Element).ToArray();
+                                _pending.Clear();
+                                Request? fair = _servedSinceFairness >= 8
+                                    ? queued.Where(r => !r.Token.IsCancellationRequested &&
+                                        r.Context.Priority > WikiPriority.RealTime && now - r.Enqueued >= _maximumWait)
+                                        .MinBy(r => r.Sequence)
+                                    : null;
+                                foreach (var item in queued)
+                                {
+                                    int priority = item == fair ? -1 : (int)item.Context.Priority;
+                                    _pending.Enqueue(item, (priority, item.Sequence));
+                                }
+                                var request = _pending.Dequeue();
+                                if (request.Token.IsCancellationRequested)
+                                {
+                                    request.Completion.TrySetCanceled(request.Token);
+                                    break;
+                                }
+                                request.Activity.State = "Sending";
+                                _servedSinceFairness = request == fair ? 0 : Math.Min(8, _servedSinceFairness + 1);
+                                _nextRequestUtc = now + _interval;
+                                _inFlight.RemoveWhere(task => task.IsCompleted);
+                                _inFlight.Add(SendRequestAsync(request));
+                                dispatched = true;
+                            }
                         }
-                        RecordEvent(request.Context.Name, $"HTTP {(int)response.StatusCode}; retrying " +
-                            $"(attempt {request.Activity.Attempt}/4)", true);
+                        if (!dispatched)
+                        {
+                            await Task.Delay(delay < TimeSpan.FromMilliseconds(1) ? TimeSpan.FromMilliseconds(1) : delay,
+                                _stop.Token).ConfigureAwait(false);
+                        }
                     }
-                    if (!request.Completion.TrySetResult(response))
-                    {
-                        response.Dispose();
-                    }
-                }
-                catch (OperationCanceledException) when (_stop.IsCancellationRequested)
-                {
-                    request.Context.Abandon();
-                }
-                catch (OperationCanceledException) when (linked.IsCancellationRequested)
-                {
-                    request.Completion.TrySetCanceled(linked.Token);
-                }
-                catch (Exception ex)
-                {
-                    lock (_gate)
-                    {
-                        request.Activity.State = "Retry backoff / failed";
-                    }
-                    RecordFailure(request.Context.Name, ex);
-                    // Propagate the original failure to the repository caller, then keep the shared lane alive.
-                    request.Completion.TrySetException(ex);
                 }
                 finally
                 {
-                    next = DateTime.UtcNow + _interval;
+                    if (!dispatched)
+                    {
+                        _slots.Release();
+                    }
                 }
             }
         }
@@ -302,6 +276,83 @@ internal sealed class WikiRequestScheduler : IAsyncDisposable
         }
     }
 
+    private async Task SendRequestAsync(Request request)
+    {
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token, request.Token);
+        try
+        {
+            using var outgoing = new HttpRequestMessage(request.Message.Method, request.Message.RequestUri);
+            foreach (var header in request.Message.Headers)
+            {
+                outgoing.Headers.TryAddWithoutValidation(header.Key, header.Value);
+            }
+            var response = await _http.SendAsync(outgoing, HttpCompletionOption.ResponseContentRead,
+                linked.Token).ConfigureAwait(false);
+            ApplyServerCooldown(response, request.Activity.Attempt);
+            bool retry = response.StatusCode is HttpStatusCode.RequestTimeout or HttpStatusCode.TooManyRequests ||
+                (int)response.StatusCode >= 500;
+            if (retry && request.Activity.Attempt < 4)
+            {
+                lock (_gate)
+                {
+                    request.Activity.State = $"Retry backoff: HTTP {(int)response.StatusCode}";
+                }
+                RecordEvent(request.Context.Name, $"HTTP {(int)response.StatusCode}; retrying " +
+                    $"(attempt {request.Activity.Attempt}/4)", true);
+            }
+            if (!request.Completion.TrySetResult(response))
+            {
+                response.Dispose();
+            }
+        }
+        catch (OperationCanceledException) when (_stop.IsCancellationRequested)
+        {
+            request.Context.Abandon();
+        }
+        catch (OperationCanceledException) when (linked.IsCancellationRequested)
+        {
+            request.Completion.TrySetCanceled(linked.Token);
+        }
+        catch (Exception ex)
+        {
+            lock (_gate)
+            {
+                request.Activity.State = "Retry backoff / failed";
+            }
+            RecordFailure(request.Context.Name, ex);
+            request.Completion.TrySetException(ex);
+        }
+        finally
+        {
+            _slots.Release();
+        }
+    }
+
+    private void ApplyServerCooldown(HttpResponseMessage response, int attempt)
+    {
+        DateTime now = DateTime.UtcNow;
+        var retryAfter = response.Headers.RetryAfter;
+        TimeSpan? delay = retryAfter?.Date is { } date
+            ? date.UtcDateTime - now : retryAfter?.Delta;
+        if (response.StatusCode == HttpStatusCode.TooManyRequests && delay is null)
+        {
+            delay = TimeSpan.FromSeconds(Math.Pow(2, attempt - 1));
+        }
+        if (delay is not { } cooldown || cooldown <= TimeSpan.Zero)
+        {
+            return;
+        }
+        lock (_gate)
+        {
+            DateTime resume = now + cooldown;
+            if (resume > _nextRequestUtc)
+            {
+                _nextRequestUtc = resume;
+            }
+        }
+        RecordEvent("Wiki scheduler", $"Server cooldown until {now + cooldown:O}", false);
+    }
+
     public async ValueTask DisposeAsync()
     {
         lock (_gate)
@@ -314,6 +365,8 @@ internal sealed class WikiRequestScheduler : IAsyncDisposable
         }
         await _stop.CancelAsync().ConfigureAwait(false);
         await _worker.ConfigureAwait(false);
+        await Task.WhenAll(_inFlight).ConfigureAwait(false);
+        _slots.Dispose();
         _ready.Dispose();
         _stop.Dispose();
     }

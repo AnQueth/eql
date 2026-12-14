@@ -255,7 +255,7 @@
         </GroupBox>
         <GroupBox Header="Consider / mob information">
             <StackPanel>
-                <TextBlock Text="Use /consider in game to show Mob info. Resistance observations are saved by zone and mob name." TextWrapping="Wrap" />
+                <TextBlock Text="Use /consider in game to show Mob Info. Resistance observations are saved by zone and mob name." TextWrapping="Wrap" />
                 <ScrollViewer x:Name="MobOptionsScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
                     <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
                         <TextBlock Text="Show for (seconds):" VerticalAlignment="Center" Margin="0,0,8,0" />
@@ -514,7 +514,7 @@
                     </DataGrid>
                 </DockPanel>
             </TabItem>
-            <!-- Hosted at runtime in the "Inventory & loot quests" overlay; the tab itself is removed on startup. -->
+            <!-- Hosted at runtime in the "Inventory & Loot Quests" overlay; the tab itself is removed on startup. -->
             <TabItem x:Name="LootQuestsTab" Header="Loot quests" Visibility="Collapsed">
                 <DockPanel x:Name="LootQuestsContent" Margin="2">
                     <StackPanel DockPanel.Dock="Top">
@@ -621,7 +621,7 @@
                                         <TextBlock Text="QUEST REFERENCES" Foreground="{DynamicResource NightMuted}" FontSize="11" FontWeight="SemiBold" Margin="0,4,0,4" />
                                         <local:FixedLineTextBlock x:Name="QuestLookupStatus" Lines="2" Margin="0,0,0,6"
                                                    Foreground="{DynamicResource Pumpkin}"
-                                                   Text="Lookups are cached for seven days. Enable the Quest opportunities panel to see all matching quests." />
+                                                   Text="Lookups are cached for seven days. Enable the Quest Opportunities panel to see all matching quests." />
                                     </StackPanel>
                                     <ListBox x:Name="QuestResults" HorizontalContentAlignment="Stretch"
                                              ToolTip="Click a quest name to open it on EQLWiki, or select a row for Complete / reopen. Owned is confirmed by the last inventory export. Carried includes equipped items.">

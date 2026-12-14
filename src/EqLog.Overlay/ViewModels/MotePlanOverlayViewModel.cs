@@ -523,7 +523,7 @@ public sealed partial class MotePlanOverlayViewModel : OverlayViewModel
             RequestNames(false);
             ResetCopyRanks();
         }
-        Show("Mote upgrade planner", character, []);
+        Show(Caption, character, []);
         RefreshPlan();
     }
 

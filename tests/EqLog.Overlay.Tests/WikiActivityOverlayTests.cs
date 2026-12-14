@@ -17,6 +17,7 @@ public sealed class WikiActivityOverlayTests
         var content = presenter.Render(null!, null!, view);
 
         Assert.True(content.Rows.Count < 40);
-        Assert.Contains(content.Rows, row => row.Left == "485 more operations waiting");
+        Assert.Contains(content.Rows, row => row.Left == "485 more lookups waiting");
+        Assert.Contains(content.Rows, row => row.Left == "mob 0" && row.Right.StartsWith("Icon", StringComparison.Ordinal));
     }
 }

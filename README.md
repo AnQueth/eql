@@ -63,10 +63,10 @@ The app reads the selected log's history, then follows new entries.
 | Combat | DPS and ability graphs, Spell Damage History, Damage Taken, Healing, Spell Casting |
 | Timers | Spell Timers, Spawn Timers |
 | Session | Session statistics, Loot, Forage, Chat |
-| NPCs | Mob info from live `/consider`, searchable NPC compendium and encounters |
-| Inventory | Inventory & loot quests, Ready to merge, Item upgrades, Exaltations |
-| Planning | Motes, Mote upgrade planner, Leveling Analyzer |
-| Reference | Quest opportunities, Sky quest tracker, Tradeskills, Wiki activity |
+| NPCs | Mob Info from live `/consider`, searchable NPC Compendium and encounters |
+| Inventory | Inventory & Loot Quests, Ready to Merge, Item Upgrades, Exaltations |
+| Planning | Motes, Mote Upgrade Planner, Leveling Analyzer |
+| Reference | Quest Opportunities, Sky Quest Tracker, Tradeskills, Wiki Activity |
 | Notifications | Alerts from custom text or regex triggers |
 
 **Inventory:** counts and locations come from the last inventory export, not loot
@@ -184,7 +184,7 @@ damage history and the built-in Rizlona classification remain available.
 These windows are user-configured classifications, not
 automatic measurements of buff duration or proof that an effect caused more damage.
 
-**NPCs:** `/consider` opens Mob info; use NPC compendium for saved history.
+**NPCs:** `/consider` opens Mob Info; use NPC Compendium for saved history.
 Observed resistance rates are not exact resistance stats or proof of immunity.
 Reduced-damage estimates are separate from explicit resists.
 Use `/who` after changing class loadouts to record your build and level.

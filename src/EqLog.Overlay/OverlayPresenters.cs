@@ -126,17 +126,17 @@ public static class OverlayPresenters
         new("alerts", "Alerts", 420, 140, false, Alerts),
         new("spawns", "Spawn Timers", 300, 200, false, Spawns),
         new("motes", "Motes", 300, 320, false, Motes),
-        new("quests", "Quest opportunities", 420, 320, false, (_, _, _) => new("Quest opportunities", null, [])),
-        new("sky", "Sky quest tracker", 380, 420, false, (_, _, _) => new("Sky quest tracker", null, [])),
+        new("quests", "Quest Opportunities", 420, 320, false, (_, _, _) => new("Quest Opportunities", null, [])),
+        new("sky", "Sky Quest Tracker", 380, 420, false, (_, _, _) => new("Sky Quest Tracker", null, [])),
         new("tradeskills", "Tradeskills", 520, 580, false, (_, _, _) => new("Tradeskills", null, [])),
-        new("mobinfo", "Mob info", 540, 620, false, (_, _, _) => new("Mob info", null, [])),
-        new("npcs", "NPC compendium", 620, 720, false, (_, _, _) => new("NPC compendium", null, [])),
-        new("wiki", "Wiki activity", 480, 360, false, WikiActivity),
-        new("inventory", "Inventory & loot quests", 680, 620, false, (_, _, _) => new("Inventory & loot quests", null, [])),
-        new("itemupgrades", "Item upgrades", 460, 320, false, ItemUpgrades),
-        new("moteplan", "Mote upgrade planner", 520, 560, false, (_, _, _) => new("Mote upgrade planner", null, [])),
+        new("mobinfo", "Mob Info", 540, 620, false, (_, _, _) => new("Mob Info", null, [])),
+        new("npcs", "NPC Compendium", 620, 720, false, (_, _, _) => new("NPC Compendium", null, [])),
+        new("wiki", "Wiki Activity", 480, 360, false, WikiActivity),
+        new("inventory", "Inventory & Loot Quests", 680, 620, false, (_, _, _) => new("Inventory & Loot Quests", null, [])),
+        new("itemupgrades", "Item Upgrades", 460, 320, false, ItemUpgrades),
+        new("moteplan", "Mote Upgrade Planner", 520, 560, false, (_, _, _) => new("Mote Upgrade Planner", null, [])),
         new("exaltations", "Exaltations", 620, 560, false, (_, _, _) => new("Exaltations", null, [])),
-        new("merge", "Ready to merge", 680, 620, false, (_, _, _) => new("Ready to merge", null, [])),
+        new("merge", "Ready to Merge", 680, 620, false, (_, _, _) => new("Ready to Merge", null, [])),
         new("leveling", "Leveling Analyzer", 680, 620, false, (_, _, _) => new("Leveling Analyzer", null, [])),
     ];
 
@@ -182,7 +182,7 @@ public static class OverlayPresenters
             }
         }
 
-        return new("Item upgrades", character, rows);
+        return new("Item Upgrades", character, rows);
     }
 
     private static OverlayContent WikiActivity(EngineSnapshot _, EngineQuerySnapshot __, OverlayView view)
@@ -192,37 +192,49 @@ public static class OverlayPresenters
         if (activity is null)
         {
             rows.Add(new("Wiki monitor unavailable", Foreground: Warn));
-            return new("Wiki activity", null, rows);
+            return new("Wiki Activity", null, rows);
         }
         if (view.QuestWiki is { } quest)
         {
-            rows.Add(new("Quest enrichment", Foreground: Header, Bold: true));
+            rows.Add(new("Item quest scan", Foreground: Header, Bold: true,
+                ToolTip: "Checks the wiki for quests that use each item your character carries. " +
+                    "Runs in the background one item at a time; results are saved so each item is only checked again after a week."));
             rows.Add(new(quest.Summary, Wrap: true, Foreground: Dim));
-            rows.Add(new(quest.Status, Wrap: true, Foreground: quest.HasError ? Bad : Dim));
-            if (quest.ActiveItem is not null)
+            if (quest.ActiveItem is not null && !quest.HasError)
             {
-                rows.Add(new(quest.ActiveItem, "Checking / saving", LootItem: quest.ActiveItem));
+                rows.Add(new($"Now checking: {quest.ActiveItem}", "Finding quests", LootItem: quest.ActiveItem));
+            }
+            else
+            {
+                rows.Add(new(quest.Status, Wrap: true, Foreground: quest.HasError ? Bad : Dim));
             }
         }
-        rows.Add(new("HTTP requests", $"{activity.Requests.Count} pending / active", Foreground: Header, Bold: true));
+        int sending = activity.Requests.Count(r => r.State == "Sending");
+        int waiting = activity.Requests.Count - sending;
+        rows.Add(new("Wiki downloads", activity.Requests.Count == 0 ? "None" : $"{sending:N0} downloading · {waiting:N0} waiting",
+            Foreground: Header, Bold: true,
+            ToolTip: "Requests to the wiki website. To stay within the wiki's limits, at most 2 run at once and " +
+                "a new one starts at most once per second. If the wiki says it is busy, all downloads pause."));
         // Plain text rows (URL in the tooltip) keep the per-second elapsed refresh cheap; a table per request
         // meant rebuilding a grid for every request every second.
         foreach (var request in activity.Requests.Take(MaxRequestRows))
         {
-            string priority = request.Priority == WikiPriority.RealTime ? "Real-time" : request.Priority.ToString();
+            var (label, kind) = DescribeWikiWork(request.Name);
             double elapsed = (DateTime.UtcNow - request.StartedUtc).TotalSeconds;
-            rows.Add(new(request.Name, $"{request.State} · {priority} · {request.Attempt}/4 · {elapsed:0}s",
-                ToolTip: request.Url));
+            string attempt = request.Attempt > 1 ? $" · try {request.Attempt} of 4" : "";
+            rows.Add(new(label, $"{kind} · {DescribeRequestState(request.State)}{attempt} · {elapsed:0}s",
+                ToolTip: $"{DescribePriority(request.Priority)}\n{request.Url}"));
         }
         if (activity.Requests.Count > MaxRequestRows)
         {
-            rows.Add(new($"{activity.Requests.Count - MaxRequestRows:N0} more requests waiting", Foreground: Dim));
+            rows.Add(new($"{activity.Requests.Count - MaxRequestRows:N0} more downloads waiting", Foreground: Dim));
         }
         if (activity.Requests.Count == 0)
         {
-            rows.Add(new(activity.Operations.Count > 0 ? "Processing wiki data / cache" :
+            rows.Add(new(activity.Operations.Count > 0 ? "Reading saved wiki data" :
                 view.QuestWiki is { ActiveItem: not null } or { Queued.Count: > 0 }
-                    ? "No HTTP in flight - quest work / cache checks pending" : "Idle", Wrap: true, Foreground: Dim));
+                    ? "Nothing downloading right now - checking saved results" : "Idle - nothing to do",
+                Wrap: true, Foreground: Dim));
         }
         var requestNames = activity.Requests.Select(r => r.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
         // Background work (such as icon lookups for every spawn and item row) can queue hundreds of operations;
@@ -230,19 +242,21 @@ public static class OverlayPresenters
         var operations = activity.Operations.Where(o => !requestNames.Contains(o)).ToList();
         foreach (string operation in operations.Take(MaxRequestRows))
         {
-            rows.Add(new(operation, "Processing / cache", Foreground: Dim));
+            var (label, kind) = DescribeWikiWork(operation);
+            rows.Add(new(label, $"{kind} · reading saved data", Foreground: Dim));
         }
         if (operations.Count > MaxRequestRows)
         {
-            rows.Add(new($"{operations.Count - MaxRequestRows:N0} more operations waiting", Foreground: Dim));
+            rows.Add(new($"{operations.Count - MaxRequestRows:N0} more lookups waiting", Foreground: Dim));
         }
         if (view.QuestWiki is { Queued.Count: > 0 } backlog)
         {
-            rows.Add(new("Quest work queue", $"{backlog.Queued.Count:N0} waiting", Foreground: Header,
-                Bold: true, QuestHeading: true));
+            rows.Add(new("Items still to scan", $"{backlog.Queued.Count:N0}", Foreground: Header,
+                Bold: true, QuestHeading: true,
+                ToolTip: "Items that have not been checked for quests yet. They are checked automatically in this order."));
             foreach (string item in backlog.Queued.Take(10))
             {
-                rows.Add(new(item, "Background", LootItem: item));
+                rows.Add(new(item, "Not checked yet", Foreground: Dim, LootItem: item));
             }
             if (backlog.Queued.Count > 10)
             {
@@ -255,14 +269,84 @@ public static class OverlayPresenters
                 rows.Add(new($"{hidden:N0} more waiting (hover to view)", Foreground: Dim, ToolTip: tooltip));
             }
         }
-        rows.Add(new("Recent activity / errors", Foreground: Header, Bold: true, QuestHeading: true));
+        rows.Add(new("Recent results", Foreground: Header, Bold: true, QuestHeading: true,
+            ToolTip: "The last 30 finished lookups. \"Saved\" means the answer was already stored and no download was needed."));
         foreach (var entry in activity.Recent)
         {
-            rows.Add(new($"{entry.TimeUtc.ToLocalTime():HH:mm:ss} {entry.Name}", entry.IsError ? "ERROR" : "",
+            var (label, kind) = DescribeWikiWork(entry.Name);
+            string outcome = entry.IsError ? "Failed" :
+                entry.Message.StartsWith("Cache hit", StringComparison.Ordinal) ? $"{kind} · saved" : $"{kind} · done";
+            rows.Add(new($"{entry.TimeUtc.ToLocalTime():HH:mm:ss} {label}", outcome,
                 Foreground: entry.IsError ? Bad : Dim, Details: entry.IsError ? entry.Message : null,
                 ToolTip: entry.IsError ? null : entry.Message));
         }
-        return new("Wiki activity", "Priority queue · paced HTTP · Polly retries", rows);
+        return new("Wiki Activity", "What the overlay is looking up on the wiki", rows);
+    }
+
+    /// <summary>Turns an internal lookup key such as <c>quest:Item</c> into a readable name and lookup kind.</summary>
+    private static (string Label, string Kind) DescribeWikiWork(string name)
+    {
+        int colon = name.IndexOf(':');
+        if (colon <= 0)
+        {
+            return (name, "Lookup");
+        }
+        string prefix = name[..colon];
+        string rest = name[(colon + 1)..];
+        if (prefix is "icon" or "tradeskill")
+        {
+            int second = rest.IndexOf(':');
+            if (second >= 0)
+            {
+                rest = rest[(second + 1)..];
+            }
+        }
+        string kind = prefix switch
+        {
+            "quest" => "Quests",
+            "mob" => "Mob info",
+            "spell" => "Spell info",
+            "item-effects" => "Item effects",
+            "icon" => "Icon",
+            "tradeskill" => "Recipe",
+            _ => "Lookup",
+        };
+        return kind == "Lookup" ? (name, kind) : (rest, kind);
+    }
+
+    private static string DescribeRequestState(string state)
+    {
+        if (state == "Sending")
+        {
+            return "downloading";
+        }
+        if (state == "Queued / pacing")
+        {
+            return "waiting its turn";
+        }
+        if (state.StartsWith("Retry backoff: HTTP 429", StringComparison.Ordinal))
+        {
+            return "wiki busy, will retry";
+        }
+        if (state.StartsWith("Retry backoff: HTTP", StringComparison.Ordinal))
+        {
+            return "wiki error, will retry";
+        }
+        if (state.StartsWith("Retry backoff", StringComparison.Ordinal))
+        {
+            return "connection problem, will retry";
+        }
+        return state;
+    }
+
+    private static string DescribePriority(WikiPriority priority)
+    {
+        return priority switch
+        {
+            WikiPriority.RealTime => "Urgent: needed for what is on screen now",
+            WikiPriority.Interactive => "Requested by you",
+            _ => "Background: runs when nothing more important is waiting",
+        };
     }
 
     private static OverlayContent Motes(EngineSnapshot s, EngineQuerySnapshot _, OverlayView view)

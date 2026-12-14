@@ -75,7 +75,10 @@ rows where possible to retain selection and scrolling. Keep drag/focus/rendering
 - Capture detached inputs before worker operations. Publish on the dispatcher only
   if session, selection and filter still match; cancel superseded work.
 - Use the shared wiki service and paced priority queue, not independent HTTP calls.
-  Failures preserve cached data and remain visible.
+  At most two HTTP sends run concurrently, with at least one second between starts.
+  Retries share the same pacing and priority queue. Retry-After pauses new sends
+  across the scheduler; HTTP 429 without it uses an exponential shared cooldown.
+  Already-running requests can finish. Failures preserve cached data and remain visible.
 
 ## Tests and conventions
 
