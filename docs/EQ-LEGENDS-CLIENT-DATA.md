@@ -4,8 +4,18 @@ Investigation notes from December 2026 on where EverQuest Legends stores a
 character's macros, spell sets, hotkey bars, and loadouts for **Quethrosar**
 (Qeynos), verified locally against the installed client and live log files.
 
-Character ini names use the pattern `Quethrosar_qeynos_LO1.ini` (char/server).
-Other characters will have the same sections with their own filenames.
+## Loadouts and file suffixes
+
+Each character has **multiple loadouts**, keyed by an `LO<n>` suffix:
+`Quethrosar_qeynos_LO1.ini`, `..._LO3.ini`, `..._LO12.ini`. `LO1` is the
+**active** loadout: it is the only one holding content
+(`[Socials]`, `[SpellLoadouts]`, `[HotButtons]`, last written at end of the
+session). `LO3`/`LO12` hold only small per-loadout snapshots
+(`[Defaults]` audio, `[StanceWnd]`, `[Combat]` auto-skills — note each file's
+auto-skills key matches its own number, e.g. `AutoSkillsLO2` inside LO3).
+The matching `UI_..._LO<n>.ini` files are **per-loadout UI window
+positions**; no UI file contains `[Socials]`/`[SpellLoadouts]`.
+`trolaine_characters.ini` lists the account's characters.
 
 ## Game root
 
@@ -13,8 +23,9 @@ Other characters will have the same sections with their own filenames.
 
 | File/folder | What it is |
 |---|---|
-| `Quethrosar_qeynos_LO1.ini` | Character ini: macros, spell sets, hotkey-bar loadout map, combat/friends settings |
-| `UI_Quethrosar_qeynos_LO1.ini` | UI window positions/sizes (`[HotButtonWndN]`, window Show/Locked/etc.) |
+| `Quethrosar_qeynos_LO1.ini` | Active loadout ini: macros, spell sets, hotkey-bar loadout map, combat/friends settings |
+| `Quethrosar_qeynos_LO3.ini`, `..._LO12.ini` | Inactive loadout snapshots (audio/stance/auto-skills only) |
+| `UI_Quethrosar_qeynos_LO1.ini` | Per-loadout UI window positions/sizes (`[HotButtonWndN]`, window Show/Locked/etc.) for the active loadout |
 | `userdata\HB_<0..13>_Quethrosar_qeynos.ini` | Hotkey **bar** layouts (12 slots per page), `[Hotbuttons]` section |
 | `userdata\` (other) | `LF_*.ini` local loot filters (item id^filter^icon^name), `AddressBook.txt`, `IgnoreList.txt` |
 | `spells_us.txt` (~40 MB) | **Full client spell table**: 74,028 rows, format `id^name^field3^...^|class|...`, caret-delimited |
@@ -83,10 +94,11 @@ Slot types observed: `E<n>` gem spell, `U<n>` item, `V<n>` pet,
 
 ## Loadouts — `[HBLoadouts]` in the character ini
 
-A "loadout" is a **character build** (class combination), not merely a bar:
-build names, e.g. `bard ddd`, `wiz enc nec`, `wiz rng nec`. The section only maps
-build → bar file; there is **no on-disk container proving a build owns specific
-spell sets/macros** — ownership is by naming convention and bar routing:
+A "loadout" is a **character build** (class combination), not merely a bar,
+and each build has its own `LO<n>` file set (see "Loadouts and file suffixes").
+The section maps build name → bar file; there is **no on-disk container proving
+a build owns specific spell sets/macros** — ownership is by naming convention
+and bar routing:
 
 | Loadout | Bar | | Loadout | Bar |
 |---|---|---|---|---|
