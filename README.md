@@ -77,7 +77,9 @@ does not prove you do not own one.
 
 **Timers:** configure tracked spells and mobs in **Spell durations** and
 **Spawn timers**. Duration priority is **Override > Learned > Wiki**.
-Countdowns are estimates; unlogged events cannot update them.
+Countdowns are estimates; unlogged events cannot update them. Active charm timers
+in **Spell Timers** survive killing a different mob with the same name as your pet,
+and still end when the charmed mob dies.
 
 **Spell Damage History:** enable this panel under **General > Overlays**. It reads
 your character's outgoing damage from the full currently selected log, not just
@@ -195,12 +197,16 @@ eligibility. Leveling history measures logged XP gains, not guaranteed net XP.
 
 **Alerts:** add simple text or regex rules in **Alert triggers**. Use `{C}` for
 your character and `$1` for captured text. **Test** previews an alert.
-New settings start without alert triggers. Use the preset buttons to add **Feign
-Death failed**, **Feign Death broken**, **DDD**, or **stun**. DDD is a 15-second
-recast reminder after your Denon's Desperate Dirge hits a mob (including critical
-hits) and ignores repeated hits during its countdown. Existing saved alert lists
-are not changed. Each preset button selects an existing rule with the same match
-conditions rather than adding a duplicate.
+New settings start without alert triggers. Choose **Feign Death failed**,
+**Feign Death broken**, **Charm blocked**, **Charm level limit**, **DDD**, or
+**Stunned** from the dropdown, then click **Add preset**. The charm presets show
+the reason and play a sound by default when the game says the NPC cannot be
+charmed or its level is too high. They do not fire on generic resists or casts
+without a logged result. DDD is a 15-second recast reminder after your Denon's
+Desperate Dirge hits a mob (including critical hits) and ignores repeated hits
+during its countdown. Existing saved alert lists are not changed. **Add preset**
+selects an existing rule with the same match conditions rather than adding a
+duplicate.
 Set **Delay** to alert some seconds after the match, such as a recast timer; the
 Alerts overlay counts down until then. **Restart on repeat** restarts the countdown
 when the line appears again. **Cooldown** (2 seconds by default) ignores repeat
@@ -210,11 +216,10 @@ text/Regex fields start the alert; either end field removes it, including a pend
 delay. **Secs** is ignored until the end matches. Repeated starts do not duplicate
 the alert or replay its sound, and an end allows the next start immediately.
 Start/stop alerts are retained even when newer timed alerts fill the overlay.
-Use **Add stun preset** to show `STUNNED!` on `You are stunned!` and remove it on
-`You are no longer stunned.`. It uses exact regex matches to avoid casting failures,
-resisted stuns, and chat. The button leaves existing rules unchanged and selects
-an existing stun preset instead of adding it twice. With **Sound** enabled, sound
-plays once when the alert appears. **Test** accepts both start and end lines.
+Choose **Stunned** and click **Add preset** to show `STUNNED!` on `You are stunned!`
+and remove it on `You are no longer stunned.`. It uses exact regex matches to avoid
+casting failures, resisted stuns, and chat. With **Sound** enabled, sound plays
+once when the alert appears. **Test** accepts both start and end lines.
 Disabling/deleting a rule or switching log sources clears its start/stop alert.
 Click an alert or its delay countdown in the Alerts panel to dismiss it. For a
 floating panel, unlock overlays with **Ctrl+Shift+L** first; locked overlays pass

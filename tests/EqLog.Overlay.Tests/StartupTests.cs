@@ -8,6 +8,7 @@ using System.Windows.Threading;
 using EqLog.Application.Inventory;
 using EqLog.Application.Settings;
 using EqLog.Core;
+using EqLog.Core.Triggers;
 using EqLog.Overlay.ViewModels;
 using EqLog.Overlay.Views;
 using Xunit;
@@ -87,6 +88,7 @@ internal static class StartupTests
         Assert.False(controller.BrowseLogButton.IsEnabled);
         VerifyDisplayScale(controller, dock, panel, settings, settingsRepository);
         VerifySettingsPanelBindings(controller, settings, panel);
+        VerifyTriggerPresetPicker(controller);
 
         controller.DisplayScaleSlider.Value = 2;
         dock.UpdateLayout();
@@ -317,6 +319,12 @@ internal static class StartupTests
                 var text = Visuals(row).OfType<TextBox>().Single(box => Equals(box.Tag, "AlertText"));
                 Assert.True(name.ActualWidth >= 40 && text.ActualWidth >= 40,
                     $"Alert fields are too narrow at 200%: name {name.ActualWidth}, text {text.ActualWidth}.");
+                AssertReachable(controller.TriggerPresetPicker, controller.TriggerActionsScroll, dock);
+                AssertReachable(controller.AddTriggerPresetButton, controller.TriggerActionsScroll, dock);
+                var picker = BoundsIn(controller.TriggerPresetPicker, controller.TriggerActionsScroll);
+                var addPreset = BoundsIn(controller.AddTriggerPresetButton, controller.TriggerActionsScroll);
+                Assert.True(Math.Abs(picker.Top - addPreset.Top) <= 1 && Math.Abs(picker.Bottom - addPreset.Bottom) <= 1,
+                    $"The preset picker and Add preset button should align: {picker}; {addPreset}.");
                 controller.DeleteTriggersButton.BringIntoView();
                 dock.UpdateLayout();
                 var delete = BoundsIn(controller.DeleteTriggersButton, controller.TriggerActionsScroll);
@@ -480,6 +488,30 @@ internal static class StartupTests
     {
         var peer = new System.Windows.Automation.Peers.CheckBoxAutomationPeer(box);
         ((System.Windows.Automation.Provider.IToggleProvider)peer).Toggle();
+    }
+
+    private static void VerifyTriggerPresetPicker(MainWindow controller)
+    {
+        var previousTab = controller.Tabs.SelectedItem;
+        controller.TriggersTab.IsSelected = true;
+        var picker = controller.TriggerPresetPicker;
+        const string presetName = "Charm level limit";
+        Assert.Contains(presetName, picker.Items.Cast<string>());
+        picker.SelectedItem = presetName;
+        Assert.Single(controller.TriggersGrid.Items);
+
+        var button = controller.AddTriggerPresetButton;
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        var added = Assert.Single(controller.TriggersGrid.Items.OfType<AlertTrigger>(), trigger =>
+            trigger.Name == presetName);
+        added.Name = "Customized charm alert";
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+        Assert.Equal(2, controller.TriggersGrid.Items.Count);
+        Assert.Equal(presetName, picker.SelectedItem);
+        Assert.Equal("Customized charm alert", added.Name);
+        PumpUntil(() => ReferenceEquals(controller.TriggersGrid.SelectedItem, added), () => "The added alert preset was not selected.");
+        controller.Tabs.SelectedItem = previousTab;
     }
 
     private static void PumpUntil(Func<bool> completed, Func<string> diagnostic)

@@ -123,38 +123,16 @@ public partial class MainWindow
 
 
 
-    private void AddStunPreset_Click(object sender, RoutedEventArgs e)
+    private void AddTriggerPreset_Click(object sender, RoutedEventArgs e)
     {
-        AddPreset(AlertTriggerPresets.Stun());
-    }
+        if (TriggerPresetPicker.SelectedItem is not string presetName)
+        {
+            TriggerStatusText.Text = "Select an alert preset first.";
+            return;
+        }
 
-
-
-    private void AddFeignDeathFailedPreset_Click(object sender, RoutedEventArgs e)
-    {
-        AddPreset(AlertTriggerPresets.FeignDeathFailed());
-    }
-
-
-
-    private void AddFeignDeathBrokenPreset_Click(object sender, RoutedEventArgs e)
-    {
-        AddPreset(AlertTriggerPresets.FeignDeathBroken());
-    }
-
-
-
-    private void AddDirgePreset_Click(object sender, RoutedEventArgs e)
-    {
-        AddPreset(AlertTriggerPresets.Dirge());
-    }
-
-
-
-    private void AddPreset(AlertTrigger preset)
-    {
         CommitTriggerEdits();
-        var trigger = AddOrFindPreset(_triggers, preset);
+        var trigger = AddOrFindPreset(_triggers, AlertTriggerPresets.Create(presetName));
         FocusTriggerField(trigger, "Name");
     }
 

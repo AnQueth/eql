@@ -1,7 +1,46 @@
 <FlowDocument xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-              Tag="1.0.57" FontFamily="Segoe UI" FontSize="14" PagePadding="24"
+              Tag="1.0.58" FontFamily="Segoe UI" FontSize="14" PagePadding="24"
               TextAlignment="Left" Foreground="{DynamicResource NightText}"
               Background="{DynamicResource NightBackground}">
+    <Paragraph FontSize="26" FontWeight="Bold" Foreground="{DynamicResource Pumpkin}" Margin="0,0,0,6">
+        What's New in 1.0.58
+    </Paragraph>
+    <Paragraph Foreground="{DynamicResource NightMuted}" Margin="0,0,0,6">
+        Released December 22, 2026 at 3:44 PM CT.
+    </Paragraph>
+    <Section>
+        <Paragraph FontSize="19" FontWeight="Bold" Foreground="{DynamicResource Pumpkin}">
+            Add charm failure alerts
+        </Paragraph>
+        <Paragraph>
+            In Settings &gt; Alert triggers, select Charm blocked or Charm level limit
+            from the preset list and click Add preset. Each preset plays a sound and
+            displays the failure reason when the game reports that an NPC cannot be
+            charmed or is too high-level. Generic resists and casts without an explicit
+            failure message do not trigger these alerts. Existing alert rules are
+            preserved; adding a preset again selects its existing rule.
+        </Paragraph>
+    </Section>
+    <Section>
+        <Paragraph FontSize="19" FontWeight="Bold" Foreground="{DynamicResource Pumpkin}">
+            Keep charm timers accurate
+        </Paragraph>
+        <Paragraph>
+            In the Spell Timers overlay, an active charm timer now remains visible when
+            you kill a different mob with the same name as your charmed pet. The timer
+            still ends when the charmed mob dies.
+        </Paragraph>
+    </Section>
+    <Section>
+        <Paragraph FontSize="19" FontWeight="Bold" Foreground="{DynamicResource Pumpkin}">
+            Choose alert presets from one list
+        </Paragraph>
+        <Paragraph>
+            Existing ready-to-use alert presets are now in the same dropdown. Choose a
+            preset and click Add preset; Add trigger still creates a blank rule. Your
+            customized and saved alert rules remain unchanged.
+        </Paragraph>
+    </Section>
     <Paragraph FontSize="26" FontWeight="Bold" Foreground="{DynamicResource Pumpkin}" Margin="0,0,0,6">
         What's New in 1.0.57
     </Paragraph>

@@ -141,6 +141,26 @@ public class EngineTests
     }
 
     [Fact]
+    public void CharmTimerSurvivesYourKillOfSameNamedMobButEndsWhenPetDies()
+    {
+        var store = new SpellDurationStore();
+        store.SetOverride("Boltran's Agacerie X", 400);
+        var engine = new LogEngine(store);
+        engine.ProcessLines([
+            L(0, "You begin casting Boltran's Agacerie X."),
+            L(1, "a Reanimated Berserker has been charmed."),
+            L(12, "You have slain a Reanimated Berserker!"),
+        ]);
+
+        var timer = Assert.Single(engine.Snapshot(T0.AddSeconds(13)).Timers);
+        Assert.True(timer.IsCharm);
+        Assert.Equal(TimerState.Running, timer.State);
+
+        engine.ProcessLines([L(20, "a Reanimated Berserker has been slain by a Di`Zok Cryptmaster!")]);
+        Assert.Empty(engine.Snapshot(T0.AddSeconds(21)).Timers);
+    }
+
+    [Fact]
     public void BindsDotTimerToTargetFromTickAndClearsOnKill()
     {
         var store = new SpellDurationStore();

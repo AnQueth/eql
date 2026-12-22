@@ -4,6 +4,30 @@ namespace EqLog.Overlay;
 
 internal static class AlertTriggerPresets
 {
+    public static IReadOnlyList<string> Names { get; } =
+    [
+        "Feign Death failed",
+        "Feign Death broken",
+        "Charm blocked",
+        "Charm level limit",
+        "DDD",
+        "Stunned",
+    ];
+
+    public static AlertTrigger Create(string name)
+    {
+        return name switch
+        {
+            "Feign Death failed" => FeignDeathFailed(),
+            "Feign Death broken" => FeignDeathBroken(),
+            "Charm blocked" => CharmBlocked(),
+            "Charm level limit" => CharmLevelLimit(),
+            "DDD" => Dirge(),
+            "Stunned" => Stun(),
+            _ => throw new ArgumentOutOfRangeException(nameof(name), name, "Unknown alert preset."),
+        };
+    }
+
     public static AlertTrigger FeignDeathFailed()
     {
         return new AlertTrigger
@@ -25,6 +49,28 @@ internal static class AlertTriggerPresets
             Pattern = @"^You are no longer feigning death, because (.+)\.$",
             Text = "Feign broken: $1",
             Color = "Orange",
+        };
+    }
+
+    public static AlertTrigger CharmBlocked()
+    {
+        return new AlertTrigger
+        {
+            Name = "Charm blocked",
+            Pattern = @"^This NPC cannot be charmed\.$",
+            Text = "CHARM FAILED: NPC cannot be charmed",
+            Sound = true,
+        };
+    }
+
+    public static AlertTrigger CharmLevelLimit()
+    {
+        return new AlertTrigger
+        {
+            Name = "Charm level limit",
+            Pattern = @"^Your target is too high of a level for your charm spell\.$",
+            Text = "CHARM FAILED: Target level too high",
+            Sound = true,
         };
     }
 

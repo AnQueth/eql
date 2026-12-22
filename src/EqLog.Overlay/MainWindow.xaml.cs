@@ -87,6 +87,8 @@ public partial class MainWindow : Window
         _triggers = [.. _settings.Triggers];
         _triggers.CollectionChanged += (_, _) => Dispatcher.BeginInvoke(RebuildTriggers, DispatcherPriority.Background);
         TriggersGrid.ItemsSource = _triggers;
+        TriggerPresetPicker.ItemsSource = AlertTriggerPresets.Names;
+        TriggerPresetPicker.SelectedIndex = 0;
         RebuildTriggers();
 
         FollowNewestBox.IsChecked = _settings.FollowNewest;

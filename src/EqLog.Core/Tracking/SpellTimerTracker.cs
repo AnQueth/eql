@@ -186,7 +186,12 @@ public sealed class SpellTimerTracker(SpellDurationStore store)
     {
         // Resolve guessed casts before removal so a later snapshot cannot recreate the dead target's timer.
         FinalizePending(e.Time, force: true);
-        _timers.RemoveAll(t => string.Equals(t.Target, e.Victim, StringComparison.OrdinalIgnoreCase));
+
+        // You cannot kill your own charmed pet, so your kill is a same-named mob and the charm is still running.
+        bool killedByYou = e.Killer == Names.You;
+        _timers.RemoveAll(t =>
+            string.Equals(t.Target, e.Victim, StringComparison.OrdinalIgnoreCase)
+            && !(killedByYou && t.IsCharm && t.State == TimerState.Running));
         if (string.Equals(_lastEngaged, e.Victim, StringComparison.OrdinalIgnoreCase))
         {
             _lastEngaged = null;

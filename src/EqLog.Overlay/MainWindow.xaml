@@ -292,7 +292,7 @@
                             <sys:Double>0.07</sys:Double>
                         </ScrollViewer.Tag>
                         <TextBlock Foreground="{DynamicResource NightMuted}" TextWrapping="Wrap"
-                                   Text="Simple text matches anywhere in the line, ignoring case, with no special characters. Regex is matched (case-insensitive) against the text after the [timestamp]. A trigger fires when Simple text OR Regex matches; fill in either or both. {C} = your character name in both. In the alert text, $1 or ${name} insert regex captured groups. Delay waits that many seconds after a match before alerting (for example, a recast timer) and shows a countdown meanwhile. Cooldown ignores repeat matches for that many seconds after a trigger fires, so a burst of lines shows one alert. Only new lines fire alerts, not history. Use Add trigger for a new one. Click a trigger (or its left edge; Ctrl/Shift-click for several), then use Delete selected; confirmation is required." />
+                                   Text="Simple text matches anywhere in the line, ignoring case, with no special characters. Regex is matched (case-insensitive) against the text after the [timestamp]. A trigger fires when Simple text OR Regex matches; fill in either or both. {C} = your character name in both. In the alert text, $1 or ${name} insert regex captured groups. Delay waits that many seconds after a match before alerting (for example, a recast timer) and shows a countdown meanwhile. Cooldown ignores repeat matches for that many seconds after a trigger fires, so a burst of lines shows one alert. Only new lines fire alerts, not history. Use Add trigger for a blank rule, or choose a preset and click Add preset. Click a trigger (or its left edge; Ctrl/Shift-click for several), then use Delete selected; confirmation is required." />
                     </ScrollViewer>
                     <DockPanel DockPanel.Dock="Bottom" Margin="0,6,0,0">
                         <Button Content="Test" DockPanel.Dock="Right" Margin="6,0,0,0" Click="TestTrigger_Click" local:UsageTracking.Action="TestTrigger" />
@@ -315,14 +315,11 @@
                                   HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
                             <Button Content="Add trigger" Click="AddTrigger_Click" local:UsageTracking.Action="AddTrigger" ToolTip="Add a new, empty alert trigger" />
-                            <Button Content="Add Feign Death failed" Click="AddFeignDeathFailedPreset_Click" local:UsageTracking.Action="AddTrigger"
-                                    ToolTip="Add the Feign Death failed alert preset." />
-                            <Button Content="Add Feign Death broken" Click="AddFeignDeathBrokenPreset_Click" local:UsageTracking.Action="AddTrigger"
-                                    ToolTip="Add the Feign Death broken alert preset." />
-                            <Button Content="Add DDD" Click="AddDirgePreset_Click" local:UsageTracking.Action="AddTrigger"
-                                    ToolTip="Add the Denon's Desperate Dirge recast reminder preset." />
-                            <Button Content="Add stun preset" Click="AddStunPreset_Click" local:UsageTracking.Action="AddTrigger"
-                                    ToolTip="Alert on You are stunned! and stop on You are no longer stunned." />
+                            <ComboBox x:Name="TriggerPresetPicker" Width="155" Margin="0,0,6,6"
+                                      AutomationProperties.Name="Alert preset"
+                                      ToolTip="Choose an alert preset." />
+                            <Button x:Name="AddTriggerPresetButton" Content="Add preset" Click="AddTriggerPreset_Click"
+                                    local:UsageTracking.Action="AddTrigger" ToolTip="Add the chosen preset or select its existing rule." />
                             <Button x:Name="DeleteTriggersButton" Content="Delete selected" IsEnabled="False"
                                     Click="DeleteTriggers_Click" local:UsageTracking.Action="DeleteTriggers"
                                     ToolTip="Delete the selected alert triggers after confirmation" />

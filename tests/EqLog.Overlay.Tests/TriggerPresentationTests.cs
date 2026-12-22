@@ -28,6 +28,31 @@ public sealed class TriggerPresentationTests
     }
 
     [Theory]
+    [InlineData("This NPC cannot be charmed.", "A racnar resisted your Solon's Bewitching Bravura X!",
+        "CHARM FAILED: NPC cannot be charmed")]
+    [InlineData("Your target is too high of a level for your charm spell.", "An Imperial Defender resisted your Boltran's Agacerie X!",
+        "CHARM FAILED: Target level too high")]
+    public void CharmFailurePresets_AlertOnceWithTheLoggedReason(string failure, string resist, string expected)
+    {
+        var matcher = new TriggerMatcher([AlertTriggerPresets.CharmBlocked(), AlertTriggerPresets.CharmLevelLimit()], "Que");
+        var alert = Assert.Single(matcher.Match([$"[Mon Dec 21 19:02:48 2026] {failure}", $"[Mon Dec 21 19:02:48 2026] {resist}"]));
+
+        Assert.Equal(expected, TriggerPresentation.Format(alert).Text);
+    }
+
+    [Fact]
+    public void CharmFailurePresets_IgnoreCastStartsLandingsAndChat()
+    {
+        var matcher = new TriggerMatcher([AlertTriggerPresets.CharmBlocked(), AlertTriggerPresets.CharmLevelLimit()], "Que");
+
+        Assert.Empty(matcher.Match([
+            "You begin singing Solon's Bewitching Bravura X.",
+            "a Shai`din Savant has been charmed.",
+            "A bard tells General:1, 'This NPC cannot be charmed.'",
+        ]));
+    }
+
+    [Theory]
     [InlineData("failed")]
     [InlineData("broken")]
     [InlineData("dirge")]
