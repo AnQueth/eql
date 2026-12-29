@@ -138,5 +138,13 @@ internal sealed class WikiTestComposition : IAsyncDisposable
         {
             return Task.FromResult(cacheName);
         }
+        public DateTime? FindIconMiss(string missName)
+        {
+            return null;
+        }
+        public Task SaveIconMissAsync(string missName, CancellationToken cancellationToken = default)
+        {
+            return Task.CompletedTask;
+        }
     }
 }

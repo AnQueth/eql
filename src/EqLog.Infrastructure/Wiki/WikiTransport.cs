@@ -12,15 +12,19 @@ public sealed class WikiTransport : IWikiTransport
     private readonly HttpClient _http;
     private readonly bool _ownsHttp;
     private readonly AsyncLocal<WikiRequestContext?> _context = new();
+    private readonly Func<string?>? _accessProblem;
 
-    public WikiTransport(HttpClient http, TimeSpan? interval = null, TimeSpan? maximumWait = null, bool ownsHttp = false)
+    /// <param name="accessProblem">Reports why Action API lookups cannot be sent now; image downloads are unaffected.</param>
+    public WikiTransport(HttpClient http, TimeSpan? interval = null, TimeSpan? maximumWait = null, bool ownsHttp = false,
+        Func<string?>? accessProblem = null)
     {
         ArgumentNullException.ThrowIfNull(http);
         _http = http;
         _ownsHttp = ownsHttp;
+        _accessProblem = accessProblem;
         _scheduler = new(http, interval ?? TimeSpan.FromSeconds(1), maximumWait ?? TimeSpan.FromSeconds(30),
             maximumConcurrency: 2);
-        _client = new(new ScheduledHandler(_scheduler, _context))
+        _client = new(new ScheduledHandler(new SharedWikiRequests(_scheduler), _context))
         {
             Timeout = Timeout.InfiniteTimeSpan
         };
@@ -79,7 +83,7 @@ public sealed class WikiTransport : IWikiTransport
 
     public Task<byte[]?> FindImageAsync(string url, WikiRequestContext context, CancellationToken cancellationToken)
     {
-        return FetchAsync(context, () => DownloadImageAsync(url, cancellationToken));
+        return FetchAsync(context, () => DownloadImageAsync(url, cancellationToken), apiLookup: false);
     }
 
     private async Task<byte[]?> DownloadImageAsync(string url, CancellationToken cancellationToken)
@@ -102,8 +106,12 @@ public sealed class WikiTransport : IWikiTransport
         return data;
     }
 
-    private async Task<T> FetchAsync<T>(WikiRequestContext context, Func<Task<T>> fetch)
+    private async Task<T> FetchAsync<T>(WikiRequestContext context, Func<Task<T>> fetch, bool apiLookup = true)
     {
+        if (apiLookup && _accessProblem?.Invoke() is { } problem)
+        {
+            throw new WikiTransportException(problem, new WikiAccessException(problem), accessProblem: true);
+        }
         _context.Value = context;
         try
         {
@@ -111,7 +119,7 @@ public sealed class WikiTransport : IWikiTransport
         }
         catch (HttpRequestException ex)
         {
-            throw new WikiTransportException(ex.Message, ex);
+            throw new WikiTransportException(ex.Message, ex, ex is WikiAccessException);
         }
         finally
         {
@@ -129,11 +137,11 @@ public sealed class WikiTransport : IWikiTransport
         }
     }
 
-    private sealed class ScheduledHandler(WikiRequestScheduler scheduler, AsyncLocal<WikiRequestContext?> context) : HttpMessageHandler
+    private sealed class ScheduledHandler(SharedWikiRequests requests, AsyncLocal<WikiRequestContext?> context) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
-            return scheduler.SendAsync(request,
+            return requests.SendAsync(request,
                 context.Value ?? throw new InvalidOperationException("Wiki HTTP access requires an application operation."),
                 cancellationToken);
         }

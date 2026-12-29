@@ -452,6 +452,12 @@ public sealed class AppSettings
     {
         get; set;
     }
+
+    /// <summary>Player-chosen name that identifies signed live EQLWiki lookups; empty falls back to the character or install name.</summary>
+    public string WikiLookupName { get; set; } = "";
+
+    /// <summary>Random per-install lookup name, generated once and used when no name is entered and no character is known.</summary>
+    public string WikiInstallName { get; set; } = "";
     public double MobInfoTimeoutSeconds { get; set; } = 5;
     public string NpcSearch { get; set; } = "";
     public int NpcView

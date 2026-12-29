@@ -49,7 +49,12 @@ public sealed class WikiRequestContext(WikiPriority priority, string name = "Wik
 }
 
 /// <summary>Network failures crossing the transport boundary without an Application dependency on HTTP.</summary>
-public sealed class WikiTransportException(string message, Exception innerException) : Exception(message, innerException);
+/// <remarks><paramref name="accessProblem"/> marks failures fixed by settings (lookup name, blocked app) rather than the wiki.</remarks>
+public sealed class WikiTransportException(string message, Exception innerException, bool accessProblem = false)
+    : Exception(message, innerException)
+{
+    public bool IsAccessProblem { get; } = accessProblem;
+}
 
 public interface IWikiTransport : IAsyncDisposable
 {
@@ -70,6 +75,16 @@ public interface IWikiTransport : IAsyncDisposable
 
     /// <summary>Downloads an image upload; null when it does not exist, is too large, or is not an image.</summary>
     Task<byte[]?> FindImageAsync(string url, WikiRequestContext context, CancellationToken cancellationToken);
+}
+
+/// <summary>Locally downloaded structured wiki data consulted before, or instead of, live wiki lookups.</summary>
+public interface IWikiDataset
+{
+    /// <summary>The local path of an item's icon, or null when the dataset cannot answer and the wiki should be asked.</summary>
+    string? FindItemIcon(string item);
+
+    /// <summary>Level, class, race and location from the dataset, used when a live NPC lookup is unavailable.</summary>
+    MobWikiInfo? FindMob(string mob);
 }
 
 public interface IWikiCacheRepository
@@ -96,4 +111,11 @@ public interface IWikiCacheRepository
 
     /// <summary>Stores a downloaded icon and returns its local path.</summary>
     Task<string> SaveIconAsync(string cacheName, byte[] data, CancellationToken cancellationToken = default);
+
+    /// <summary>When an icon lookup last found no picture or failed, or null when none is recorded.</summary>
+    /// <param name="missName">A plain file name built by <see cref="WikiService"/>.</param>
+    DateTime? FindIconMiss(string missName);
+
+    /// <summary>Records, across restarts, that an icon lookup found no picture or failed now.</summary>
+    Task SaveIconMissAsync(string missName, CancellationToken cancellationToken = default);
 }

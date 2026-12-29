@@ -6,18 +6,21 @@ namespace EqLog.Application.Wiki;
 /// <summary>Application-wide wiki access, shared caches and in-flight work, with priority-aware HTTP scheduling.</summary>
 public sealed class WikiService : IAsyncDisposable
 {
+    /// <summary>How long an icon lookup that found no picture or failed waits before checking the wiki again.</summary>
+    public static readonly TimeSpan IconRetryDelay = TimeSpan.FromHours(6);
+
     private readonly object _gate = new();
     private readonly Dictionary<string, Operation> _operations = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, QuestLookupResult> _quests = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, ItemEffectInfo> _itemEffects = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, TradeskillWikiPage> _tradeskills = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, DateTime> _retryAfter = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, DateTime> _missingIcons = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> _cacheErrors = new(StringComparer.OrdinalIgnoreCase);
     private readonly MobResistanceStore _mobs;
     private readonly IWikiCacheRepository _caches;
     private readonly CancellationTokenSource _stop = new();
     private readonly IWikiTransport _transport;
+    private readonly IWikiDataset? _dataset;
     private SkyQuestCatalog? _sky;
     private bool _disposed;
     private bool _resetting;
@@ -77,7 +80,9 @@ public sealed class WikiService : IAsyncDisposable
         }
     }
 
-    public WikiService(IWikiTransport transport, MobResistanceStore mobs, IWikiCacheRepository caches)
+    /// <summary>Creates the service; an optional local <paramref name="dataset"/> is answered before the wiki and disposed with this service.</summary>
+    public WikiService(IWikiTransport transport, MobResistanceStore mobs, IWikiCacheRepository caches,
+        IWikiDataset? dataset = null)
     {
         ArgumentNullException.ThrowIfNull(transport);
         ArgumentNullException.ThrowIfNull(mobs);
@@ -85,6 +90,7 @@ public sealed class WikiService : IAsyncDisposable
         _mobs = mobs;
         _caches = caches;
         _transport = transport;
+        _dataset = dataset;
     }
 
     public Task<MobWikiInfo> GetMobAsync(string mob, WikiPriority priority, bool force, CancellationToken token)
@@ -102,7 +108,16 @@ public sealed class WikiService : IAsyncDisposable
                     return cached;
                 }
             }
-            var result = await _transport.FindMobAsync(mob, operation.Context, ct).ConfigureAwait(false);
+            MobWikiInfo result;
+            try
+            {
+                result = await _transport.FindMobAsync(mob, operation.Context, ct).ConfigureAwait(false);
+            }
+            catch (WikiTransportException) when (cached is null && _dataset?.FindMob(mob) is not null)
+            {
+                // Not saved, so the live page replaces it once lookups work again.
+                return _dataset.FindMob(mob)!;
+            }
             _mobs.SetWiki(mob, result);
             await _caches.SaveMobMetadataAsync(_mobs, ct).ConfigureAwait(false);
             return result;
@@ -224,49 +239,76 @@ public sealed class WikiService : IAsyncDisposable
         {
             return Task.FromResult<string?>(null);
         }
+        if (key.Kind == WikiIconKind.Item)
+        {
+            string? local = _dataset?.FindItemIcon(name);
+            if (local is not null)
+            {
+                return Task.FromResult<string?>(local);
+            }
+        }
         string operationKey = "icon:" + key.Kind + ":" + name;
+        string missName = SafeFileName("miss-" + key.Kind + "-" + name + ".txt");
         return GetAsync<string?>(operationKey, priority, false, async operation =>
         {
             var ct = operation.Cancellation.Token;
-            string fileName = await GetIconFileAsync(key.Kind, name, operation.Context.Priority, ct).ConfigureAwait(false);
-            if (fileName.Length == 0)
-            {
-                return null;
-            }
-            int? width = null;
-            string cacheName = "item-" + fileName;
-            if (key.Kind == WikiIconKind.Mob)
-            {
-                width = WikiImages.MobThumbnailWidth;
-                cacheName = "mob" + width + "-" + fileName;
-            }
-            cacheName = SafeFileName(cacheName);
-            string? path = _caches.FindIcon(cacheName);
-            if (path is not null)
+            if (_caches.FindIconMiss(missName) is { } missed && DateTime.UtcNow - missed < IconRetryDelay)
             {
                 operation.CacheHit = true;
-                return path;
-            }
-            lock (_gate)
-            {
-                if (_missingIcons.GetValueOrDefault(cacheName) > DateTime.UtcNow)
-                {
-                    operation.CacheHit = true;
-                    return null;
-                }
-            }
-            byte[]? data = await _transport.FindImageAsync(WikiImages.ImageUrl(fileName, width), operation.Context, ct)
-                .ConfigureAwait(false);
-            if (data is null)
-            {
-                lock (_gate)
-                {
-                    _missingIcons[cacheName] = DateTime.UtcNow.AddDays(1);
-                }
                 return null;
             }
-            return await _caches.SaveIconAsync(cacheName, data, ct).ConfigureAwait(false);
+            string? path;
+            try
+            {
+                path = await DownloadIconAsync(key.Kind, name, operation, ct).ConfigureAwait(false);
+            }
+            catch (WikiTransportException ex) when (!ex.IsAccessProblem)
+            {
+                await RememberIconMissAsync(operationKey, missName, ct).ConfigureAwait(false);
+                throw;
+            }
+            if (path is null)
+            {
+                await RememberIconMissAsync(operationKey, missName, ct).ConfigureAwait(false);
+            }
+            return path;
         }, token);
+    }
+
+    private Task RememberIconMissAsync(string operationKey, string missName, CancellationToken token)
+    {
+        return PersistCacheAsync(operationKey, () => _caches.SaveIconMissAsync(missName, token));
+    }
+
+    /// <summary>Finds the icon file on the item or mob page and downloads it, or returns null when there is none.</summary>
+    private async Task<string?> DownloadIconAsync(WikiIconKind kind, string name, Operation operation, CancellationToken ct)
+    {
+        string fileName = await GetIconFileAsync(kind, name, operation.Context.Priority, ct).ConfigureAwait(false);
+        if (fileName.Length == 0)
+        {
+            return null;
+        }
+        int? width = null;
+        string cacheName = "item-" + fileName;
+        if (kind == WikiIconKind.Mob)
+        {
+            width = WikiImages.MobThumbnailWidth;
+            cacheName = "mob" + width + "-" + fileName;
+        }
+        cacheName = SafeFileName(cacheName);
+        string? path = _caches.FindIcon(cacheName);
+        if (path is not null)
+        {
+            operation.CacheHit = true;
+            return path;
+        }
+        byte[]? data = await _transport.FindImageAsync(WikiImages.ImageUrl(fileName, width), operation.Context, ct)
+            .ConfigureAwait(false);
+        if (data is null)
+        {
+            return null;
+        }
+        return await _caches.SaveIconAsync(cacheName, data, ct).ConfigureAwait(false);
     }
 
     /// <summary>Reads the icon file from the item or mob page, refetching pages cached before icons were recorded.</summary>
@@ -570,7 +612,6 @@ public sealed class WikiService : IAsyncDisposable
                 _tradeskills.Clear();
                 _sky = null;
                 _retryAfter.Clear();
-                _missingIcons.Clear();
                 _cacheErrors.Clear();
             }
             await _caches.ResetAsync(_mobs).ConfigureAwait(false);
@@ -612,6 +653,10 @@ public sealed class WikiService : IAsyncDisposable
             operation.Completion.TrySetCanceled();
         }
         await _transport.DisposeAsync().ConfigureAwait(false);
+        if (_dataset is IAsyncDisposable dataset)
+        {
+            await dataset.DisposeAsync().ConfigureAwait(false);
+        }
         await _stop.CancelAsync().ConfigureAwait(false);
         foreach (var operation in operations)
         {

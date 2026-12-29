@@ -1,7 +1,70 @@
 <FlowDocument xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-              Tag="1.0.58" FontFamily="Segoe UI" FontSize="14" PagePadding="24"
+              Tag="1.0.59" FontFamily="Segoe UI" FontSize="14" PagePadding="24"
               TextAlignment="Left" Foreground="{DynamicResource NightText}"
               Background="{DynamicResource NightBackground}">
+    <Paragraph FontSize="26" FontWeight="Bold" Foreground="{DynamicResource Pumpkin}" Margin="0,0,0,6">
+        What's New in 1.0.59
+    </Paragraph>
+    <Paragraph Foreground="{DynamicResource NightMuted}" Margin="0,0,0,6">
+        Released December 29, 2026 at 1:45 AM CT.
+    </Paragraph>
+    <Section>
+        <Paragraph FontSize="19" FontWeight="Bold" Foreground="{DynamicResource Pumpkin}">
+            Find settings faster
+        </Paragraph>
+        <Paragraph>
+            Settings now has more tabs. General keeps Display size, Log file, Consider /
+            mob information and Chat channels. Overlay visibility, appearance and locks
+            moved to the Overlays tab. Wiki lookups and Wiki caches are on the new Wiki
+            tab, and Application updates and Tracking data are on Updates &amp; data.
+        </Paragraph>
+    </Section>
+    <Section>
+        <Paragraph FontSize="19" FontWeight="Bold" Foreground="{DynamicResource Pumpkin}">
+            Item icons and NPC basics without wiki requests
+        </Paragraph>
+        <Paragraph>
+            The app now keeps a local copy of the public EQLWiki dataset. It checks for a
+            newer copy at most hourly, downloads it only when it changes, and verifies it
+            before use. Item icons come from this copy, and basic NPC level, class, race
+            and zone are shown from it when a live lookup is unavailable. Mob pictures,
+            spell details, quests and recipes still come from the wiki because the
+            dataset does not include them.
+        </Paragraph>
+    </Section>
+    <Section>
+        <Paragraph FontSize="19" FontWeight="Bold" Foreground="{DynamicResource Pumpkin}">
+            Identified wiki lookups
+        </Paragraph>
+        <Paragraph>
+            EQLWiki requires apps to identify live lookups from December 31, 2026. Each
+            install now signs its lookups with a key stored only on this PC, plus a lookup
+            name. Set the name in Settings &gt; Wiki &gt; Wiki lookups; if it is empty, your
+            character name from the log is used, otherwise a random name for this install.
+            No wiki account or shared app key is needed. EQLWiki administrators can see
+            signed lookups by app, lookup name and IP address for 24 hours.
+        </Paragraph>
+    </Section>
+    <Section>
+        <Paragraph FontSize="19" FontWeight="Bold" Foreground="{DynamicResource Pumpkin}">
+            Fewer repeated wiki downloads
+        </Paragraph>
+        <Paragraph>
+            Identical wiki requests that are already waiting or downloading now share one
+            request. Mob pictures and icons that have no picture, or whose check failed,
+            are not checked again for 6 hours, even after restarting. Reset all wiki
+            caches in Settings &gt; Wiki &gt; Wiki caches clears these remembered checks.
+        </Paragraph>
+    </Section>
+    <Section>
+        <Paragraph FontSize="19" FontWeight="Bold" Foreground="{DynamicResource Pumpkin}">
+            Cleaner Wiki Activity panel
+        </Paragraph>
+        <Paragraph>
+            The Wiki Activity overlay now lists each lookup once in Recent results instead
+            of one line per web request, and shows mob and spell names in normal case.
+        </Paragraph>
+    </Section>
     <Paragraph FontSize="26" FontWeight="Bold" Foreground="{DynamicResource Pumpkin}" Margin="0,0,0,6">
         What's New in 1.0.58
     </Paragraph>

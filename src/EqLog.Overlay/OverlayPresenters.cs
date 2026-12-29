@@ -311,6 +311,11 @@ public static class OverlayPresenters
             "tradeskill" => "Recipe",
             _ => "Lookup",
         };
+        if (kind is "Mob info" or "Spell info" && !rest.Any(char.IsLower))
+        {
+            // Mob and spell lookup keys are upper-cased for matching; show them readably.
+            rest = System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(rest.ToLowerInvariant());
+        }
         return kind == "Lookup" ? (name, kind) : (rest, kind);
     }
 

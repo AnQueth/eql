@@ -122,6 +122,31 @@ public sealed class WikiServiceTests
     }
 
     [Fact]
+    public async Task FailedIconLookupWaitsSixHoursAcrossRestartsButAccessProblemsDoNot()
+    {
+        var transport = new Transport { MobAccessProblem = true };
+        var caches = new Caches();
+        var key = new WikiIconKey(WikiIconKind.Mob, "A greater sphinx");
+        await using (var service = new WikiService(transport, new(), caches))
+        {
+            await Assert.ThrowsAsync<WikiTransportException>(() => service.GetIconAsync(key, WikiPriority.Background, default));
+            Assert.Empty(caches.Misses);
+            transport.MobAccessProblem = false;
+            await Assert.ThrowsAsync<WikiTransportException>(() => service.GetIconAsync(key, WikiPriority.Background, default));
+        }
+        Assert.Equal(2, transport.Fetches);
+
+        await using (var restarted = new WikiService(transport, new(), caches))
+        {
+            Assert.Null(await restarted.GetIconAsync(key, WikiPriority.Background, default));
+            Assert.Equal(2, transport.Fetches);
+            caches.Misses[caches.Misses.Keys.Single()] = DateTime.UtcNow - WikiService.IconRetryDelay;
+            await Assert.ThrowsAsync<WikiTransportException>(() => restarted.GetIconAsync(key, WikiPriority.Background, default));
+        }
+        Assert.Equal(3, transport.Fetches);
+    }
+
+    [Fact]
     public async Task ItemCachedBeforeIconsRefetchesPageOnceForIcon()
     {
         var transport = new Transport { ItemIcon = "", Image = [1] };
@@ -134,6 +159,51 @@ public sealed class WikiServiceTests
 
         Assert.Equal(1, transport.ItemFetches);
         Assert.Empty(transport.ImageUrls);
+    }
+
+    [Fact]
+    public async Task DatasetItemIconIsUsedWithoutWikiRequests()
+    {
+        var transport = new Transport { ItemIcon = "Item_590.png", Image = [1] };
+        await using var service = new WikiService(transport, new(), new Caches(), new Dataset());
+
+        Assert.Equal("dataset/Cloth Cap.png",
+            await service.GetIconAsync(new(WikiIconKind.Item, "Cloth Cap +1"), WikiPriority.Background, default));
+        Assert.Equal("icons/item-Item_590.png",
+            await service.GetIconAsync(new(WikiIconKind.Item, "Other Item"), WikiPriority.Background, default));
+
+        Assert.Equal(1, transport.ItemFetches);
+        Assert.Single(transport.ImageUrls);
+    }
+
+    [Fact]
+    public async Task UnavailableMobLookupFallsBackToDatasetWithoutSavingIt()
+    {
+        var transport = new Transport();
+        var mobs = new MobResistanceStore();
+        await using var service = new WikiService(transport, mobs, new Caches(), new Dataset());
+
+        var info = await service.GetMobAsync("Trakanon", WikiPriority.Interactive, false, default);
+
+        Assert.Equal("65", info.Level);
+        Assert.Null(mobs.Get("", "Trakanon").Wiki);
+        await Assert.ThrowsAsync<WikiTransportException>(() =>
+            service.GetMobAsync("Unknown mob", WikiPriority.Interactive, false, default));
+    }
+
+    private sealed class Dataset : IWikiDataset
+    {
+        public string? FindItemIcon(string item)
+        {
+            return item == "Cloth Cap" ? "dataset/Cloth Cap.png" : null;
+        }
+
+        public MobWikiInfo? FindMob(string mob)
+        {
+            return mob == "Trakanon"
+                ? new(mob, "", DateTime.UtcNow, true, "65", "Necromancer", null, new Dictionary<ResistanceType, string>())
+                : null;
+        }
     }
 
     private sealed class Caches : IWikiCacheRepository
@@ -207,6 +277,16 @@ public sealed class WikiServiceTests
             Icons[cacheName] = data;
             return Task.FromResult("icons/" + cacheName);
         }
+        public Dictionary<string, DateTime> Misses { get; } = [];
+        public DateTime? FindIconMiss(string missName)
+        {
+            return Misses.TryGetValue(missName, out var when) ? when : null;
+        }
+        public Task SaveIconMissAsync(string missName, CancellationToken cancellationToken = default)
+        {
+            Misses[missName] = DateTime.UtcNow;
+            return Task.CompletedTask;
+        }
     }
 
     private sealed class Transport : IWikiTransport
@@ -267,9 +347,15 @@ public sealed class WikiServiceTests
         {
             return ValueTask.CompletedTask;
         }
+        public bool MobAccessProblem
+        {
+            get; set;
+        }
         public Task<MobWikiInfo> FindMobAsync(string mob, WikiRequestContext context, CancellationToken cancellationToken)
         {
-            throw new NotSupportedException();
+            Fetches++;
+            return Task.FromException<MobWikiInfo>(new WikiTransportException("Lookup name required",
+                new Exception("Lookup name required"), MobAccessProblem));
         }
         public Task<SpellResistanceInfo> FindSpellAsync(string spell, WikiRequestContext context, CancellationToken cancellationToken)
         {

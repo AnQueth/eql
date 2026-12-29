@@ -224,9 +224,9 @@ public sealed partial class GameSession
         Mobs.ResetResistances(zone, mob, now);
     }
 
-    public WikiService CreateWikiService(IWikiTransport transport, IWikiCacheRepository caches)
+    public WikiService CreateWikiService(IWikiTransport transport, IWikiCacheRepository caches, IWikiDataset? dataset = null)
     {
-        return new(transport, Mobs, caches);
+        return new(transport, Mobs, caches, dataset);
     }
 
     public Task ResetWikiCachesAsync(WikiService wiki, Func<Task> refresh, TrackingService tracking)

@@ -22,7 +22,7 @@ directory together.
 1. In EverQuest, enter `/log on` and use windowed or borderless mode.
 2. Select your Logs folder if automatic discovery does not find it.
    Change it later under **General > Log file**.
-3. Under **General > Overlays**, enable the panels you want.
+3. Under **Overlays**, enable the panels you want.
 4. Open a panel's **⋮** header menu to dock or pop it out. For a docked panel,
    choose **Move to workspace** in that menu to change its workspace.
 5. Press **Ctrl+Shift+L** to unlock floating panels for moving, resizing, and
@@ -48,7 +48,7 @@ The app reads the selected log's history, then follows new entries.
   Locking a floating panel makes the entire panel click-through.
 - Use **+** to add workspaces; right-click a tab to rename or delete it.
 - **Appearance** controls themes and custom palettes. Per-panel font and lock
-  settings are under **General > Overlays**; background opacity is also available
+  settings are under **Overlays**; background opacity is also available
   from an unlocked floating panel's **⋮** menu.
 - **General > Display size** scales app text, images, and controls from 50% to
   200%. It combines with each panel's text size without changing saved panel
@@ -81,7 +81,7 @@ Countdowns are estimates; unlogged events cannot update them. Active charm timer
 in **Spell Timers** survive killing a different mob with the same name as your pet,
 and still end when the charmed mob dies.
 
-**Spell Damage History:** enable this panel under **General > Overlays**. It reads
+**Spell Damage History:** enable this panel under **Overlays**. It reads
 your character's outgoing damage from the full currently selected log, not just
 recent fights. Filter the ability names, then select an exact spell or ability.
 Before selecting ranges, use **Past [X] hours** to narrow the graph (for example
@@ -230,23 +230,31 @@ Edit variable details such as damage numbers or mob names as needed.
 
 ## Updates, privacy, and saved data
 
-- **General > Application updates** checks and downloads updates. Restart requires
+- **Updates & data > Application updates** checks and downloads updates. Restart requires
   confirmation; a failed save blocks it. **What's New** contains release highlights.
 - Game files are read-only. Wiki lookups send relevant item, NPC, and spell names,
   not log files or inventory exports. Cached results remain usable offline.
+  Hourly, the app checks GitHub for a newer daily EQLWiki dataset and downloads it
+  when changed; item icons and basic NPC info are read from it locally.
+- EQLWiki requires apps to identify live lookups from December 31, 2026. Each
+  lookup is signed with a key stored only on this PC and a lookup name: the name
+  under **Wiki > Wiki lookups**, otherwise your character name from the log,
+  otherwise a random name for this install. No wiki account is needed. EQLWiki
+  administrators can see signed lookups by app, lookup name and IP address for 24
+  hours.
 - Usage/error telemetry is **off by default**. The opt-in setting is under
-  **General > Application updates**. Events contain fixed action labels,
+  **Updates & data > Application updates**. Events contain fixed action labels,
   app/theme/panel state, an anonymous per-run session ID, and exception type/source;
   not game contents, personal names, paths, exception messages, or stack traces.
   The service may process standard network metadata.
 - Data lives in `%AppData%\EqLogOverlay`. **Close the app and copy the entire
   folder to back up**, including journals and checkpoints. Close it before
   restoring, and do not share the folder with older app versions.
-- **General > Tracking data > Reset tracking data...** backs up tracking and
+- **Updates & data > Tracking data > Reset tracking data...** backs up tracking and
   closes the app. Choose whether, after you reopen, existing log lines are
   ignored (start fresh from the reset) or reloaded (rebuild from the start of
   the log). Settings and original game files are preserved.
-- **General > Wiki caches > Reset all wiki caches** refreshes reference data
+- **Wiki > Wiki caches > Reset all wiki caches** refreshes reference data
   without clearing learned tracking.
 
 ## For developers

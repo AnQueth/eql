@@ -75,10 +75,33 @@ rows where possible to retain selection and scrolling. Keep drag/focus/rendering
 - Capture detached inputs before worker operations. Publish on the dispatcher only
   if session, selection and filter still match; cancel superseded work.
 - Use the shared wiki service and paced priority queue, not independent HTTP calls.
+  Lookups with the same key share one operation in `WikiService`; below that,
+  `SharedWikiRequests` lets identical GET URLs that are queued or in flight share one
+  scheduled request (joining promotes priority; it cancels only when every caller
+  has left). Completed responses are not cached at this layer.
   At most two HTTP sends run concurrently, with at least one second between starts.
   Retries share the same pacing and priority queue. Retry-After pauses new sends
   across the scheduler; HTTP 429 without it uses an exponential shared cooldown.
   Already-running requests can finish. Failures preserve cached data and remain visible.
+- `WikiDatasetStore` mirrors the public EQLWiki dataset (`dataset` branch of
+  Maergoth/EQL-EOZ) under `wiki-dataset\`. It reads the raw `manifest.json` at most
+  hourly, downloads the gzip pack only when `version` changes, verifies `bytes` and
+  `sha256`, and swaps in a compact index; the last valid copy stays until a new one
+  passes. Item icons come from it first, and basic NPC info is used when a live lookup
+  is unavailable and nothing is cached. No API key or GitHub API call is involved.
+  The pack has no mob pictures, so mob portraits still read the mob page and image.
+  An icon lookup that finds no picture or fails writes a `miss-*.txt` marker in
+  `wiki-icons\` and is not retried for `WikiService.IconRetryDelay` (6 hours), even
+  across restarts; lookup-name/access failures are not remembered.
+- Live `api.php` reads go through `WikiRequestSigner` (EQLWiki "signed v2 app
+  requests", required from 2026-12-31 17:00 UTC). Each install has its own P-256 key
+  in `wiki-device-key.bin` (DPAPI, current user); the app name is `eqlog-overlay`.
+  The lookup name is resolved per request by `WikiLookupName.Resolve`: the name
+  entered under Wiki > Wiki lookups, else the detected character, else the
+  persisted random `WikiInstallName`. Never embed a
+  shared `X-EQL-App-Key`. Without a valid name, or after `eql-app-blocked`, API lookups fail
+  fast with `WikiAccessException`, which the scheduler does not retry. Image
+  downloads are not signed.
 
 ## Tests and conventions
 

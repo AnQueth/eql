@@ -42,7 +42,7 @@ public sealed class WikiCacheTests
     }
 
     [Fact]
-    public void Settings_ExposeSeparateInlineWikiCacheResetUnderGeneral()
+    public void Settings_ExposeSeparateInlineWikiCacheResetUnderWiki()
     {
         XNamespace presentation = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
         XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
@@ -54,6 +54,6 @@ public sealed class WikiCacheTests
         var group = button.Ancestors(presentation + "GroupBox").First();
         Assert.Equal("Wiki caches", (string?)group.Attribute("Header"));
         Assert.Contains(group.Descendants(), element => (string?)element.Attribute(xaml + "Name") == "ResetWikiCacheStatus");
-        Assert.Equal("General", (string?)button.Ancestors(presentation + "TabItem").First().Attribute("Header"));
+        Assert.Equal("Wiki", (string?)button.Ancestors(presentation + "TabItem").First().Attribute("Header"));
     }
 }

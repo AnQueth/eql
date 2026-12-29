@@ -332,6 +332,7 @@ public partial class MainWindow
                     return false;
                 }
                 _characterName = info.CharacterName;
+                RefreshWikiLookupStatus();
                 _startupLogPreview = info;
                 _session.PreviewLog(info);
                 _inventoryService.SelectSession(savedLog, _characterName);

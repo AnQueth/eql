@@ -78,23 +78,6 @@
                             <TextBlock Text="EVERQUEST COMPANION" FontSize="21" FontWeight="Bold" Foreground="{DynamicResource Pumpkin}" />
                             <TextBlock Text="Your adventures, decoded." Foreground="{DynamicResource NightMuted}" Margin="0,3,0,0" />
                         </StackPanel>
-        <GroupBox Header="Application updates" DockPanel.Dock="Top">
-            <StackPanel>
-                <TextBlock x:Name="AppVersionText" FontWeight="Bold" />
-                <CheckBox x:Name="CheckUpdatesBox" Content="Check for updates at startup and every 4 hours" Margin="0,6,0,0" Click="UpdatePreferences_Click" />
-                <CheckBox x:Name="DownloadUpdatesBox" Content="Automatically download new stable releases" Margin="0,6,0,0" Click="UpdatePreferences_Click" />
-                <CheckBox x:Name="UsageTelemetryBox" Content="Share usage and error telemetry" Margin="0,6,0,0" Click="TelemetryPreferences_Click"
-                          ToolTip="Sends app starts, app version, feature actions, bundled theme choices (custom themes are labeled Custom), panel visibility and docked/floating placement, and error types to Application Insights. Game/log content, personal names, file paths, exception messages, and stack traces are not sent." />
-                <local:FixedLineTextBlock x:Name="TelemetryStatusText" Margin="0,4,0,0" Foreground="{DynamicResource NightMuted}" />
-                <WrapPanel Margin="0,8,0,0">
-                    <Button x:Name="CheckUpdateButton" Content="Check for updates" Click="CheckUpdate_Click" local:UsageTracking.Action="CheckUpdates" />
-                    <Button x:Name="DownloadUpdateButton" Content="Download update" IsEnabled="False" Click="DownloadUpdate_Click" local:UsageTracking.Action="DownloadUpdate" />
-                    <Button x:Name="RestartUpdateButton" Content="Restart to update" IsEnabled="False" Click="RestartUpdate_Click" local:UsageTracking.Action="RestartToUpdate" />
-                </WrapPanel>
-                <ProgressBar x:Name="UpdateProgress" Maximum="100" Height="8" Visibility="Hidden" />
-                <local:FixedLineTextBlock x:Name="UpdateStatusText" Margin="0,6,0,0" Foreground="{DynamicResource NightMuted}" />
-            </StackPanel>
-        </GroupBox>
         <GroupBox Header="Log file" DockPanel.Dock="Top">
             <StackPanel>
                 <ScrollViewer x:Name="LogFileScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
@@ -110,7 +93,39 @@
                 <local:FixedLineTextBlock x:Name="StatusText" Margin="0,4,0,0" Foreground="{DynamicResource NightText}" />
             </StackPanel>
         </GroupBox>
-
+        <GroupBox Header="Consider / mob information">
+            <StackPanel>
+                <TextBlock Text="Use /consider in game to show Mob Info. Resistance observations are saved by zone and mob name." TextWrapping="Wrap" />
+                <ScrollViewer x:Name="MobOptionsScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                    <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                        <TextBlock Text="Show for (seconds):" VerticalAlignment="Center" Margin="0,0,8,0" />
+                        <TextBox x:Name="MobTimeoutBox" Width="65" Text="{Binding TimeoutText, UpdateSourceTrigger=LostFocus}" />
+                        <TextBlock Text="0 = until next consider" VerticalAlignment="Center" Margin="8,0,0,0" />
+                    </StackPanel>
+                </ScrollViewer>
+                <local:FixedLineTextBlock x:Name="MobInfoStatusText" Margin="0,6,0,0" Foreground="{DynamicResource NightMuted}" Text="{Binding StatusText}" />
+            </StackPanel>
+        </GroupBox>
+        <GroupBox x:Name="ChatChannelsGroup" Header="Chat channels" DockPanel.Dock="Top">
+            <ItemsControl x:Name="ChatToggles" ItemsSource="{Binding ChatChannels}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type vm:ChatChannelOptionViewModel}">
+                        <CheckBox Content="{Binding Name}" IsChecked="{Binding IsEnabled}" Width="140" Margin="0,6,10,6" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </GroupBox>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+            <TabItem x:Name="OverlaysTab" Header="Overlays">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="8">
         <GroupBox x:Name="OverlaysGroup" Header="Overlays" DockPanel.Dock="Top">
             <StackPanel>
                 <ScrollViewer x:Name="OverlayTogglesScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
@@ -218,52 +233,6 @@
                     <Button Content="Float all" Click="FloatAll_Click" local:UsageTracking.Action="FloatAll" ToolTip="Show every panel as a floating overlay again" />
                     <CheckBox x:Name="ResetOnLoginBox" Content="Reset stats when you log in" VerticalAlignment="Center" Margin="6,0,0,0" Click="ResetOnLogin_Click" />
                 </WrapPanel>
-            </StackPanel>
-        </GroupBox>
-
-        <GroupBox Header="Tracking data" DockPanel.Dock="Top">
-            <StackPanel>
-                <TextBlock Text="Back up and reset learned tracking data, then close. Open the app again to reprocess the selected log. Settings and alert triggers are kept."
-                           TextWrapping="Wrap" />
-                <Button x:Name="ResetTrackingDataButton" Content="Reset tracking data..." HorizontalAlignment="Left"
-                        Margin="0,8,0,0" Click="ResetTrackingData_Click" local:UsageTracking.Action="ResetTrackingData" />
-                <local:FixedLineTextBlock x:Name="ResetTrackingDataStatus" Foreground="{DynamicResource NightMuted}" Margin="0,4,0,0" />
-            </StackPanel>
-        </GroupBox>
-        <GroupBox Header="Wiki caches" DockPanel.Dock="Top">
-            <StackPanel>
-                <TextBlock Text="Clear all cached NPCs, spells, item quest references, Sky quests, tradeskills, and item effects. Next lookups fetch fresh wiki information without restarting. Tracking history, inventory, and settings are kept."
-                           TextWrapping="Wrap" />
-                <Button x:Name="ResetWikiCacheButton" Content="Reset all wiki caches" HorizontalAlignment="Left"
-                        Margin="0,8,0,0" Click="ResetWikiCache_Click" />
-                <local:FixedLineTextBlock x:Name="ResetWikiCacheStatus" Foreground="{DynamicResource NightMuted}" Margin="0,4,0,0" />
-            </StackPanel>
-        </GroupBox>
-        <GroupBox x:Name="ChatChannelsGroup" Header="Chat channels" DockPanel.Dock="Top">
-            <ItemsControl x:Name="ChatToggles" ItemsSource="{Binding ChatChannels}">
-                <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <WrapPanel />
-                    </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate DataType="{x:Type vm:ChatChannelOptionViewModel}">
-                        <CheckBox Content="{Binding Name}" IsChecked="{Binding IsEnabled}" Width="140" Margin="0,6,10,6" />
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
-        </GroupBox>
-        <GroupBox Header="Consider / mob information">
-            <StackPanel>
-                <TextBlock Text="Use /consider in game to show Mob Info. Resistance observations are saved by zone and mob name." TextWrapping="Wrap" />
-                <ScrollViewer x:Name="MobOptionsScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-                    <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
-                        <TextBlock Text="Show for (seconds):" VerticalAlignment="Center" Margin="0,0,8,0" />
-                        <TextBox x:Name="MobTimeoutBox" Width="65" Text="{Binding TimeoutText, UpdateSourceTrigger=LostFocus}" />
-                        <TextBlock Text="0 = until next consider" VerticalAlignment="Center" Margin="8,0,0,0" />
-                    </StackPanel>
-                </ScrollViewer>
-                <local:FixedLineTextBlock x:Name="MobInfoStatusText" Margin="0,6,0,0" Foreground="{DynamicResource NightMuted}" Text="{Binding StatusText}" />
             </StackPanel>
         </GroupBox>
                     </StackPanel>
@@ -692,6 +661,38 @@
                 </DataGrid>
             </DockPanel>
             </TabItem>
+            <TabItem x:Name="WikiTab" Header="Wiki">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="8">
+        <GroupBox Header="Wiki lookups" DockPanel.Dock="Top">
+            <StackPanel>
+                <TextBlock TextWrapping="Wrap"
+                           Text="NPC, spell, quest, Sky and tradeskill details come from live EQLWiki lookups. From December 31, 2026, EQLWiki requires apps to identify these lookups. Each lookup is signed with a key stored only on this PC and a lookup name; no wiki account or password is needed. Leave the name blank to use your character name from the log, or a random name for this install until a character is detected." />
+                <TextBlock TextWrapping="Wrap" Margin="0,6,0,0" Foreground="{DynamicResource NightMuted}"
+                           Text="Privacy: for 24 hours, EQLWiki administrators can see signed lookups grouped by app (eqlog-overlay), the lookup name shown below and your IP address. Lookups contain item, NPC and spell names only." />
+                <DockPanel Margin="0,8,0,0">
+                    <TextBlock Text="Lookup name" VerticalAlignment="Center" Margin="0,0,8,0" DockPanel.Dock="Left" />
+                    <Button x:Name="SaveWikiLookupNameButton" Content="Save" DockPanel.Dock="Right" Margin="6,0,0,0"
+                            Click="SaveWikiLookupName_Click" />
+                    <TextBox x:Name="WikiLookupNameBox" MaxLength="255" VerticalContentAlignment="Center"
+                             AutomationProperties.Name="Wiki lookup name"
+                             ToolTip="Your own handle, such as your forum or Discord name. Not an IP address or a shared name." />
+                </DockPanel>
+                <local:FixedLineTextBlock x:Name="WikiLookupStatus" Foreground="{DynamicResource NightMuted}" Margin="0,4,0,0" />
+            </StackPanel>
+        </GroupBox>
+        <GroupBox Header="Wiki caches" DockPanel.Dock="Top">
+            <StackPanel>
+                <TextBlock Text="Clear all cached NPCs, spells, item quest references, Sky quests, tradeskills, and item effects. Next lookups fetch fresh wiki information without restarting. Tracking history, inventory, and settings are kept."
+                           TextWrapping="Wrap" />
+                <Button x:Name="ResetWikiCacheButton" Content="Reset all wiki caches" HorizontalAlignment="Left"
+                        Margin="0,8,0,0" Click="ResetWikiCache_Click" />
+                <local:FixedLineTextBlock x:Name="ResetWikiCacheStatus" Foreground="{DynamicResource NightMuted}" Margin="0,4,0,0" />
+            </StackPanel>
+        </GroupBox>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
             <TabItem x:Name="AppearanceTab" Header="Appearance">
                 <DockPanel Margin="8">
                     <ScrollViewer x:Name="ThemeSettingsScroll" DockPanel.Dock="Top"
@@ -714,6 +715,38 @@
                     </ScrollViewer>
                     <ContentControl x:Name="ThemeEditorHost" />
                 </DockPanel>
+            </TabItem>
+            <TabItem x:Name="UpdatesTab" Header="Updates &amp; data">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="8">
+        <GroupBox Header="Application updates" DockPanel.Dock="Top">
+            <StackPanel>
+                <TextBlock x:Name="AppVersionText" FontWeight="Bold" />
+                <CheckBox x:Name="CheckUpdatesBox" Content="Check for updates at startup and every 4 hours" Margin="0,6,0,0" Click="UpdatePreferences_Click" />
+                <CheckBox x:Name="DownloadUpdatesBox" Content="Automatically download new stable releases" Margin="0,6,0,0" Click="UpdatePreferences_Click" />
+                <CheckBox x:Name="UsageTelemetryBox" Content="Share usage and error telemetry" Margin="0,6,0,0" Click="TelemetryPreferences_Click"
+                          ToolTip="Sends app starts, app version, feature actions, bundled theme choices (custom themes are labeled Custom), panel visibility and docked/floating placement, and error types to Application Insights. Game/log content, personal names, file paths, exception messages, and stack traces are not sent." />
+                <local:FixedLineTextBlock x:Name="TelemetryStatusText" Margin="0,4,0,0" Foreground="{DynamicResource NightMuted}" />
+                <WrapPanel Margin="0,8,0,0">
+                    <Button x:Name="CheckUpdateButton" Content="Check for updates" Click="CheckUpdate_Click" local:UsageTracking.Action="CheckUpdates" />
+                    <Button x:Name="DownloadUpdateButton" Content="Download update" IsEnabled="False" Click="DownloadUpdate_Click" local:UsageTracking.Action="DownloadUpdate" />
+                    <Button x:Name="RestartUpdateButton" Content="Restart to update" IsEnabled="False" Click="RestartUpdate_Click" local:UsageTracking.Action="RestartToUpdate" />
+                </WrapPanel>
+                <ProgressBar x:Name="UpdateProgress" Maximum="100" Height="8" Visibility="Hidden" />
+                <local:FixedLineTextBlock x:Name="UpdateStatusText" Margin="0,6,0,0" Foreground="{DynamicResource NightMuted}" />
+            </StackPanel>
+        </GroupBox>
+        <GroupBox Header="Tracking data" DockPanel.Dock="Top">
+            <StackPanel>
+                <TextBlock Text="Back up and reset learned tracking data, then close. Open the app again to reprocess the selected log. Settings and alert triggers are kept."
+                           TextWrapping="Wrap" />
+                <Button x:Name="ResetTrackingDataButton" Content="Reset tracking data..." HorizontalAlignment="Left"
+                        Margin="0,8,0,0" Click="ResetTrackingData_Click" local:UsageTracking.Action="ResetTrackingData" />
+                <local:FixedLineTextBlock x:Name="ResetTrackingDataStatus" Foreground="{DynamicResource NightMuted}" Margin="0,4,0,0" />
+            </StackPanel>
+        </GroupBox>
+                    </StackPanel>
+                </ScrollViewer>
             </TabItem>
         </TabControl>
     </DockPanel>

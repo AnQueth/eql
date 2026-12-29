@@ -91,7 +91,7 @@ internal sealed class WikiRequestScheduler : IAsyncDisposable
                 UseJitter = true,
                 MaxDelay = TimeSpan.FromSeconds(30),
                 ShouldHandle = new PredicateBuilder<HttpResponseMessage>()
-                    .Handle<HttpRequestException>()
+                    .Handle<HttpRequestException>(error => error is not WikiAccessException)
                     .Handle<OperationCanceledException>(error => error.InnerException is TimeoutException)
                     .HandleResult(response => response.StatusCode == HttpStatusCode.RequestTimeout ||
                         response.StatusCode == HttpStatusCode.TooManyRequests || (int)response.StatusCode >= 500),
@@ -141,21 +141,10 @@ internal sealed class WikiRequestScheduler : IAsyncDisposable
         {
             // Backoff happens outside the HTTP lane; every retry reenters the priority queue.
             // Shutdown is not linked here: the lane abandons queued and in-flight work instead of canceling it.
-            var response = await _retry.ExecuteAsync(ct => new ValueTask<HttpResponseMessage>(
+            // Outcomes are recorded once per lookup by the caller, not per HTTP request, so a lookup that needs
+            // several requests (page, backlinks, transclusions) appears once in recent results.
+            return await _retry.ExecuteAsync(ct => new ValueTask<HttpResponseMessage>(
                 SendAttemptAsync(message, context, activity, ct)), token).ConfigureAwait(false);
-            RecordEvent(context.Name, $"HTTP {(int)response.StatusCode} {response.ReasonPhrase} " +
-                $"(attempt {activity.Attempt}/4)", !response.IsSuccessStatusCode);
-            return response;
-        }
-        catch (OperationCanceledException) when (token.IsCancellationRequested)
-        {
-            RecordEvent(context.Name, "Canceled", false);
-            throw;
-        }
-        catch (Exception ex)
-        {
-            RecordFailure(context.Name, ex);
-            throw;
         }
         finally
         {
@@ -297,8 +286,6 @@ internal sealed class WikiRequestScheduler : IAsyncDisposable
                 {
                     request.Activity.State = $"Retry backoff: HTTP {(int)response.StatusCode}";
                 }
-                RecordEvent(request.Context.Name, $"HTTP {(int)response.StatusCode}; retrying " +
-                    $"(attempt {request.Activity.Attempt}/4)", true);
             }
             if (!request.Completion.TrySetResult(response))
             {
@@ -319,7 +306,6 @@ internal sealed class WikiRequestScheduler : IAsyncDisposable
             {
                 request.Activity.State = "Retry backoff / failed";
             }
-            RecordFailure(request.Context.Name, ex);
             request.Completion.TrySetException(ex);
         }
         finally

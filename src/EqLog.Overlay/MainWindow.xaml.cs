@@ -48,7 +48,7 @@ public partial class MainWindow : Window
     private bool _gameVisible = true;
     private readonly ObservableCollection<AlertTrigger> _triggers;
 
-    private string? _characterName;
+    private volatile string? _characterName;
 
     private const int RawBufferSize = 5000;
     private const int RawDisplayMax = 2000;
@@ -96,6 +96,12 @@ public partial class MainWindow : Window
         GameVisibleBox.IsChecked = _settings.OnlyWhenGameVisible;
         HoverChromeBox.IsChecked = _settings.HoverOnlyOverlayChrome;
         UsageTelemetryBox.IsChecked = _settings.ShareUsageTelemetry;
+        WikiLookupNameBox.Text = _settings.WikiLookupName ?? "";
+        if (WikiLookupName.Normalize(_settings.WikiInstallName) is null)
+        {
+            _settings.WikiInstallName = WikiLookupName.CreateInstallName();
+        }
+        RefreshWikiLookupStatus();
         _gameVisible = GameWindowWatcher.IsGameVisible();
         ResetOnLoginBox.IsChecked = _settings.ResetOnLogin;
 
@@ -795,6 +801,7 @@ public partial class MainWindow : Window
             _logSessions.ForgetSource();
             _currentFile = null;
             _characterName = null;
+            RefreshWikiLookupStatus();
             _inventoryService.SelectSession("", "");
             SynchronizeInventoryView();
             _settings.LogPath = null;
@@ -814,6 +821,7 @@ public partial class MainWindow : Window
         var info = await _logSessions.DescribeAsync(path);
         _currentFile = path;
         _characterName = info.CharacterName;
+        RefreshWikiLookupStatus();
         _session.ConfigureTriggers(_triggers, _characterName);
         _settings.LogPath = path;
         _settings.LogDirectory = Path.GetDirectoryName(path);

@@ -94,7 +94,8 @@ public partial class MainWindow
             _settings.MobInfoTimeoutSeconds = 5;
             _mobStartupStatus += " Invalid display timeout reset to 5 seconds.";
         }
-        _wikiRepository = WikiComposition.CreateService(_session);
+        _wikiRepository = WikiComposition.CreateService(_session, () => CurrentWikiLookupIdentity()?.Name,
+            problem => Dispatcher.BeginInvoke(() => WikiLookupStatus.Text = problem));
         if (_wikiIcons is null)
         {
             _wikiIcons = new WikiIconProvider(LoadWikiIconAsync, () => WikiLookupPaused);

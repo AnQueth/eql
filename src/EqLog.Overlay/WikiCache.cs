@@ -1,6 +1,7 @@
 using System.IO;
 using System.Text.Json;
 using System.Windows;
+using EqLog.Application.Wiki;
 using EqLog.Core;
 using EqLog.Overlay.ViewModels;
 
@@ -27,6 +28,38 @@ public partial class MainWindow
         });
         _wikiLookups.Add(lease);
         return lease;
+    }
+
+    private void SaveWikiLookupName_Click(object sender, RoutedEventArgs e)
+    {
+        string name = WikiLookupNameBox.Text.Trim();
+        if (name.Length > 0 && WikiLookupName.Problem(name) is { } problem)
+        {
+            WikiLookupStatus.Text = problem;
+            return;
+        }
+        _settings.WikiLookupName = name;
+        WikiLookupNameBox.Text = name;
+        RefreshWikiLookupStatus();
+        SaveSettingsInBackground(error => WikiLookupStatus.Text = $"Could not save the lookup name: {error}");
+    }
+
+    /// <summary>The entered name, otherwise the detected character, otherwise this install's random name.</summary>
+    private WikiLookupIdentity? CurrentWikiLookupIdentity()
+    {
+        return WikiLookupName.Resolve(_settings.WikiLookupName, _characterName, _settings.WikiInstallName);
+    }
+
+    private void RefreshWikiLookupStatus()
+    {
+        var identity = CurrentWikiLookupIdentity();
+        WikiLookupStatus.Text = identity?.Source switch
+        {
+            WikiLookupNameSource.Entered => $"Live EQLWiki lookups are signed as {identity.Name}.",
+            WikiLookupNameSource.Character => $"Live EQLWiki lookups are signed as your character {identity.Name}. Enter a name to use a different one.",
+            WikiLookupNameSource.Install => $"Live EQLWiki lookups are signed as {identity.Name} (random name for this install) until a character is detected.",
+            _ => "Live EQLWiki lookups are off. The daily dataset and saved results are still used.",
+        };
     }
 
     private async void ResetWikiCache_Click(object sender, RoutedEventArgs e)

@@ -267,6 +267,9 @@ internal static class StartupTests
         }
         AssertReachable(controller.BrowseLogButton, controller.LogFileScroll, dock);
         AssertReachable(controller.ChooseFolderButton, controller.LogFileScroll, dock);
+        AssertReachable(controller.MobTimeoutBox, controller.MobOptionsScroll, dock);
+        controller.OverlaysTab.IsSelected = true;
+        dock.UpdateLayout();
         var workspaceChoice = Visuals(controller.OverlayToggles).OfType<ComboBox>().First();
         AssertReachable(workspaceChoice, controller.OverlayTogglesScroll, dock);
         var appearanceSection = Assert.IsType<Expander>(controller.OverlayAppearanceScroll.Parent);
@@ -278,13 +281,15 @@ internal static class StartupTests
         var fontSlider = Visuals(overlayAppearance).OfType<Slider>().First();
         AssertReachable(fontSlider, controller.OverlayAppearanceScroll, dock);
         appearanceSection.IsExpanded = false;
-        AssertReachable(controller.MobTimeoutBox, controller.MobOptionsScroll, dock);
         PumpUntil(() => repository.LastDisplayScale == 2, () => "Display size was not saved.");
 
         controller.Tabs.ApplyTemplate();
         var tabsScroll = Assert.IsType<ScrollViewer>(controller.Tabs.Template.FindName("SettingsTabScroll", controller.Tabs));
         foreach (var (tab, content) in new (TabItem Tab, FrameworkElement Content)[]
         {
+            (controller.OverlaysTab, controller.OverlaysGroup),
+            (controller.WikiTab, (FrameworkElement)controller.WikiTab.Content),
+            (controller.UpdatesTab, (FrameworkElement)controller.UpdatesTab.Content),
             (controller.TriggersTab, controller.TriggersGrid),
             (controller.LogLinesTab, controller.RawLinesList),
             (controller.SpawnsTab, controller.SpawnsGrid),
@@ -456,6 +461,9 @@ internal static class StartupTests
         ToggleLikeUser(channel);
         Assert.Equal(wasEnabled, settings.ChatChannels.Contains(name));
 
+        var previousTab = controller.Tabs.SelectedItem;
+        controller.OverlaysTab.IsSelected = true;
+        controller.SettingsRoot.UpdateLayout();
         var outer = (Expander)controller.OverlayAppearanceScroll.Parent;
         outer.IsExpanded = true;
         controller.SettingsRoot.UpdateLayout();
@@ -482,6 +490,7 @@ internal static class StartupTests
         ToggleLikeUser(locked);
         appearance.IsExpanded = false;
         outer.IsExpanded = false;
+        controller.Tabs.SelectedItem = previousTab;
     }
 
     private static void ToggleLikeUser(CheckBox box)

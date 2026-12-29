@@ -83,8 +83,8 @@ public sealed class WikiRepositoryTests
         using var a = await sending.WaitAsync(TimeSpan.FromSeconds(5));
         using var b = await queued.WaitAsync(TimeSpan.FromSeconds(5));
         Assert.Empty(scheduler.Snapshot().Requests);
-        Assert.Equal(2, scheduler.Snapshot().Recent.Count);
-        Assert.All(scheduler.Snapshot().Recent, e => Assert.False(e.IsError));
+        // Recent results are per lookup, recorded by the caller; individual HTTP requests are not listed.
+        Assert.Empty(scheduler.Snapshot().Recent);
         Assert.Equal(2, snapshot.Requests.Count);
     }
 
@@ -102,13 +102,13 @@ public sealed class WikiRepositoryTests
         using var cancel = new CancellationTokenSource();
         var work = scheduler.SendAsync(message, new(WikiPriority.Background, "spell:retry"), cancel.Token);
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-        while (!scheduler.Snapshot().Recent.Any(e => e.Message.Contains("retrying")))
+        while (!scheduler.Snapshot().Requests.Any(r => r.State.Contains("Retry backoff: HTTP 429")))
         {
             await Task.Delay(10, timeout.Token);
         }
         var snapshot = scheduler.Snapshot();
         Assert.Contains("Retry backoff", Assert.Single(snapshot.Requests).State);
-        Assert.Contains(snapshot.Recent, e => e.IsError && e.Message.Contains("429"));
+        Assert.DoesNotContain(snapshot.Recent, e => e.Name == "spell:retry");
         await cancel.CancelAsync();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => work);
         Assert.Empty(scheduler.Snapshot().Requests);
@@ -762,9 +762,42 @@ public sealed class WikiRepositoryTests
         Assert.Contains(cachedActivity.Recent, e => e.Name == "mob:A RAT" &&
             !e.IsError && e.Message.Contains("Cache hit"));
         Assert.Equal("18000", (await repository.GetMobAsync("A rat", WikiPriority.RealTime, true, default)).HitPoints);
+        // One cache hit plus one completed lookup, even though the forced fetch sent several HTTP requests.
+        Assert.Equal(2, repository.GetActivity().Recent.Count(e => e.Name == "mob:A RAT"));
         Assert.Same(sky, await repository.GetSkyAsync(WikiPriority.Background, false, default));
         await Assert.ThrowsAsync<InvalidOperationException>(() => repository.GetSkyAsync(WikiPriority.Interactive, true, default));
         Assert.Same(sky, await repository.GetSkyAsync(WikiPriority.Interactive, false, default));
+    }
+
+    [Fact]
+    public async Task Transport_SharesQueuedOrInFlightRequestForSameUrlUntilEveryCallerGivesUp()
+    {
+        int calls = 0;
+        var entered = Signal();
+        var release = Signal();
+        using var http = new HttpClient(new Handler(async (_, token) =>
+        {
+            Interlocked.Increment(ref calls);
+            entered.TrySetResult();
+            await release.Task.WaitAsync(token);
+            return SpellPage();
+        }));
+        await using var transport = new WikiTransport(http, TimeSpan.Zero);
+        using var firstCaller = new CancellationTokenSource();
+        var first = transport.FindSpellAsync("Fireball", new(WikiPriority.Background, "spell:first"), firstCaller.Token);
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        var second = transport.FindSpellAsync("Fireball", new(WikiPriority.Interactive, "spell:second"), default);
+
+        // The first caller leaving must not cancel the request the second caller is still waiting on.
+        await firstCaller.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first);
+        release.TrySetResult();
+
+        Assert.Equal(ResistanceType.Fire, (await second.WaitAsync(TimeSpan.FromSeconds(5))).Type);
+        Assert.Equal(1, calls);
+        Assert.Equal(ResistanceType.Fire, (await transport.FindSpellAsync("Fireball",
+            new(WikiPriority.Interactive, "spell:third"), default)).Type);
+        Assert.Equal(2, calls);
     }
 
     private static TaskCompletionSource Signal()

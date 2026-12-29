@@ -470,6 +470,32 @@ public sealed class WikiCacheRepository(string folder, bool mobWritesAllowed = t
         return path;
     }
 
+    public DateTime? FindIconMiss(string missName)
+    {
+        try
+        {
+            string text = File.ReadAllText(IconPath(missName)).Trim();
+            if (DateTime.TryParse(text, System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.RoundtripKind, out var checkedUtc))
+            {
+                return checkedUtc.ToUniversalTime();
+            }
+            return null;
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException or IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    public async Task SaveIconMissAsync(string missName, CancellationToken cancellationToken = default)
+    {
+        string path = IconPath(missName);
+        Directory.CreateDirectory(IconFolder);
+        await File.WriteAllTextAsync(path, DateTime.UtcNow.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
+            cancellationToken).ConfigureAwait(false);
+    }
+
     private string IconPath(string cacheName)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(cacheName);
